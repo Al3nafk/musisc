@@ -88,6 +88,31 @@ body.beginner .steps{gap:12px}
 .glossary dl{margin:8px 0 2px;display:grid;gap:6px}
 .glossary dt{font-weight:600;font-size:.86rem}
 .glossary dd{margin:0 0 4px;font-size:.85rem;color:var(--muted);line-height:1.45}
+/* Beginner layout: a start-here guide, bigger text and buttons, the lesson first */
+.b-start{display:none}
+body.beginner .b-start{display:grid;gap:12px;margin-bottom:12px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--good) 45%,var(--line));border-radius:var(--r);background:color-mix(in srgb,var(--good) 7%,var(--panel))}
+.b-start-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.b-start-head b{font-family:var(--f-display);font-size:1.15rem}
+.b-start-head span{color:var(--muted);font-size:.9rem}
+.b-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.b-step{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.b-step:hover,.b-step:focus-visible{border-color:var(--good)}
+.b-step b{display:block;font-size:1rem}
+.b-step small{display:block;color:var(--muted);font-size:.84rem;line-height:1.4;margin-top:2px}
+.b-num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--good);color:#06240f;font-weight:700}
+.b-step.done .b-num{background:var(--accent);color:var(--accent-ink)}
+body.beginner{font-size:16px}
+body.beginner .transport .btn,body.beginner .add-row .btn{padding:10px 16px;font-size:.98rem}
+body.beginner #playBtn{padding:11px 20px;font-size:1.02rem}
+body.beginner .nav .btn{min-height:52px;font-size:1.05rem}
+body.beginner .lesson-panel{border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
+body.beginner .big{font-size:4rem}
+body.beginner .hero-txt h2{font-size:1.3rem}
+body.beginner .addcard .hint,body.beginner .addcard .foot,body.beginner .inst-note{display:none}
+body.beginner .kw{font-size:.7rem;font-weight:600}
+@media (min-width:980px){ body.beginner .workspace{grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr)} }
+@media (max-width:979px){ body.beginner .workspace{display:flex;flex-direction:column} body.beginner .lesson-panel{order:-1} }
+@media (max-width:640px){ .b-steps{grid-template-columns:minmax(0,1fr)} .b-step{padding:10px} }
 /* What's new */
 .log-ov{position:fixed;inset:0;z-index:90;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px}
 .log-ov[hidden]{display:none}
@@ -510,6 +535,14 @@ select.btn{padding-right:10px}
     </div>
   </header>
   <p class="inst-note" id="instNote"></p>
+  <section class="b-start" id="bStart" aria-label="Start here">
+    <div class="b-start-head"><b>New to music? Start here</b><span>Three steps. Take your time: nothing can go wrong.</span></div>
+    <div class="b-steps">
+      <button type="button" class="b-step" data-b="pick"><span class="b-num">1</span><span><b>Pick a song</b><small>Choose an easy one from the list, or try the sample.</small></span></button>
+      <button type="button" class="b-step" data-b="listen"><span class="b-num">2</span><span><b>Listen to it</b><small>Hear how it goes while the notes light up.</small></span></button>
+      <button type="button" class="b-step" data-b="learn"><span class="b-num">3</span><span><b>Learn it note by note</b><small>Follow the steps and press the glowing key.</small></span></button>
+    </div>
+  </section>
 
   <section class="addcard" id="intake" aria-label="Add sheet music">
     <div class="find" id="find">
@@ -717,7 +750,7 @@ select.btn{padding-right:10px}
 
 </div>
 <script src="abcjs-basic-min.js"></script>
-<script src="app.js?v=9d6f982009"></script>
+<script src="app.js?v=021911d104"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

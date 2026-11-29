@@ -694,6 +694,9 @@ function setBeginner(on,quiet){
   beginner=!!on; try{ localStorage.setItem('smc.beginner',beginner?'on':'off'); }catch(e){}
   document.body.classList.toggle('beginner',beginner);
   const b=$('#beginnerBtn'); if(b) b.setAttribute('aria-pressed',String(beginner));
+  if($('#kb')&&typeof buildKeyboard==='function'){ buildKeyboard(); requestAnimationFrame(measureKeys); if(events[cur]) lightKeys(events[cur].pitches.map(p=>p.midi)); }
+  if(typeof setPlayBtn==='function'&&$('#playBtn')) setPlayBtn(!!play);
+  const fh=$('#fromHereBtn'); if(fh) fh.textContent=beginner?'Listen from this note':'From here';
   if(quiet) return;
   if(beginner){
     if(!simplifyOn){ simplifyOn=true; beginnerSimplified=true; }
@@ -1674,7 +1677,7 @@ function buildKeyboard(){
   kb.style.minWidth=(whites.length*18)+'px';
   whites.forEach(m=>{
     const d=document.createElement('div'); d.className='kw'+(m===60?' mid':''); d.dataset.midi=m;
-    d.textContent=m%12===0?'C'+(m/12-1):'';
+    d.textContent=isBeginner()?('CDEFGAB'['024579B'.indexOf('0123456789AB'[m%12])]||'')+(m%12===0?(m/12-1):''):(m%12===0?'C'+(m/12-1):'');
     kb.appendChild(d);
   });
   const W=100/whites.length;
@@ -1983,7 +1986,7 @@ const ICON_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5"
 const ICON_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
 function setPlayBtn(on){
   const paused=!on&&resumeIdx!=null;
-  $('#playBtn').innerHTML=on?ICON_PAUSE+'<span>Pause</span>':ICON_PLAY+'<span>'+(paused?'Resume':'Play demo')+'</span>';
+  $('#playBtn').innerHTML=on?ICON_PAUSE+'<span>Pause</span>':ICON_PLAY+'<span>'+(paused?'Resume':isBeginner()?'Listen to the song':'Play demo')+'</span>';
   // the same control in the bottom bar, always on screen while you scroll the score
   const d=$('#dockPlay'); if(d){ d.innerHTML=on?ICON_PAUSE+'<span>Pause</span>':ICON_PLAY+'<span>'+(paused?'Resume':'Play')+'</span>'; d.setAttribute('aria-pressed',String(on)); d.title=on?'Pause the demo (Space)':'Play the demo (Space)'; }
   const b=$('#dockRestart'); if(b) b.hidden=!on&&!paused;
@@ -3285,6 +3288,7 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
    The changelog: add an entry here with every update (newest first). Tags: new, improved, fixed. */
 const CHANGELOG=[
   {date:'2026-11-29',items:[
+    ['improved','Beginner mode has its own layout: a "Start here" guide (pick a song, listen, learn it), bigger text and buttons, the lesson given more room, and letters on every piano key.'],
     ['new','Beginner mode: one switch in the menu for a simpler screen, a slower speed and simpler chords, with every lesson step explained in plain words (the staff and clefs, naming a note from a landmark, sharps and flats, how long to hold a note) plus a "Music words" glossary.'],
   ]},
   {date:'2026-11-26',items:[
@@ -3375,6 +3379,13 @@ function wireSidebar(){
 
 wireChordPanel(); wireTuner(); wireSidebar(); buildInstPicker(); applyInstUI();
 setBeginner(beginner,true);
+// "Start here" guide for beginners: each step does its job and gets ticked off
+$('#bStart').onclick=e=>{
+  const b=e.target.closest('[data-b]'); if(!b) return; const k=b.dataset.b; b.classList.add('done'); b.querySelector('.b-num').textContent='✓';
+  if(k==='pick'){ const sm=$('#instSample'); if(sm&&!sm.hidden){ sm.click(); } else { const sel=$('#songSel'); sel.focus(); try{ sel.showPicker&&sel.showPicker(); }catch(x){} } }
+  if(k==='listen'){ if(!play) playOrResume(); }
+  if(k==='learn'){ stopDemo(); resumeIdx=null; setPlayBtn(false); goTo(firstNoteIndex(),true); const lp=$('.lesson-panel'), sc=$('#scroller'); sc.scrollTo({top:lp.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-12,behavior:'smooth'}); }
+};
 $('#beginnerBtn').onclick=()=>{ setBeginner(!beginner); if(innerWidth<=900) sidebarOpen(false); };
 $('#volIn').oninput=e=>setVolume(+e.target.value); setVolume(volumePct);
 $('#handsSel').onchange=e=>{ handMode=e.target.value; try{ localStorage.setItem('smc.hands',handMode); }catch(x){} if(play) pauseDemo(); reloadKeep(); };
