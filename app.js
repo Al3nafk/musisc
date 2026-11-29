@@ -641,8 +641,8 @@ function renderInstLesson(ev){
     $('#bigName').innerHTML='Rest'; $('#bigName').style.fontSize='2.4rem';
     $('#heroTitle').textContent='A rest: silence'; $('#heroSub').textContent=`Stay silent for ${fmtBeats(beats)}.`;
     $('#chips').innerHTML=''; $('#staffBox').innerHTML='';
-    $('#steps').innerHTML=`<li><span class="n">1</span><span><b>Wait.</b> Keep counting the beat (${fmtBeats(beats)}) so you come back in on time.</span></li>`;
-    $('#dockNow').textContent='Rest'; return;
+    $('#steps').innerHTML=`<li><span class="n">1</span><span><b>Wait.</b> Keep counting the beat (${fmtBeats(beats)}) so you come back in on time.${isBeginner()?' A rest is a symbol for silence; its shape tells you how long, just like a note.':''}</span></li>`;
+    $('#dockNow').textContent='Rest'; bGlossary(isBeginner()?['Rest','Beat','Bar']:[]); return;
   }
   $('#bigName').style.fontSize='';
   const p=e.pitches[0], n=info(p.midi), clef=INST.clef||(clefs.length>1&&INST.part==='bass'?'bass':clefs[0]||'treble'), s=stepOf(n,clef);
@@ -672,8 +672,115 @@ function renderInstLesson(ev){
   if(beats>=1) count+=` Count "${Array.from({length:Math.max(1,Math.round(beats))},(_,i)=>i+1).join(', ')}" while it sounds.`;
   steps.push(['Count it',count]);
   steps.push(['Play it',`Press "Hear it", then ${INST.id==='voice'?'sing':'play'} it and press Next. Or press "Practice with mic" and Musisc will listen to your ${noun}.`]);
+  if(isBeginner()){
+    steps[0]=['Name the note',read.split(' The '+(n.acc==='sharp'?'sharp':'flat'))[0]+' '+bLandmark(n,clef,s)];
+    steps.unshift(['What you see',bStaffIntro(clef)]);
+    if(n.acc) steps.splice(2,0,['Sharp or flat',bAccidental(n)]);
+    const ci=steps.findIndex(t=>t[0]==='Count it'); if(ci>=0) steps[ci]=['How long to hold it',bDuration(dn,beats)+' '+bTimeText()];
+  }
   $('#steps').innerHTML=steps.map((t,i)=>`<li><span class="n">${i+1}</span><span><b>${t[0]}.</b> ${esc(t[1])}</span></li>`).join('');
   $('#dockNow').textContent='Now: '+n.full;
+  bGlossary(isBeginner()?bWordsFor(n,s,false):[]);
+}
+
+/* ---------- Beginner mode ----------
+   One switch makes Musisc friendlier for someone new to music: advanced controls are hidden (pedal, BPM
+   box, transpose, capo, the notation tab, the More menu), the speed drops to 75%, chords are simplified,
+   and the lesson explains the theory step by step in plain words with a "Music words" glossary. */
+let beginner=(()=>{ try{ return localStorage.getItem('smc.beginner')==='on'; }catch(e){ return false; } })();
+let beginnerSimplified=false;
+function isBeginner(){ return beginner; }
+function setBeginner(on,quiet){
+  beginner=!!on; try{ localStorage.setItem('smc.beginner',beginner?'on':'off'); }catch(e){}
+  document.body.classList.toggle('beginner',beginner);
+  const b=$('#beginnerBtn'); if(b) b.setAttribute('aria-pressed',String(beginner));
+  if(quiet) return;
+  if(beginner){
+    if(!simplifyOn){ simplifyOn=true; beginnerSimplified=true; }
+    if(typeof showView==='function') showView('score');
+    if(vis) reloadKeep();
+    setSpeed(.75,'load');
+    setStatus('Beginner mode is on: a simpler screen, a slower speed (75%) and more explanation in every lesson step. Turn it off any time from the menu.');
+  } else {
+    if(beginnerSimplified){ simplifyOn=false; beginnerSimplified=false; }
+    if(vis) reloadKeep();
+    if(Math.abs(speedF-.75)<.01) setSpeed(1,'load');
+    setStatus('');
+  }
+}
+const LETTERS='CDEFGAB';
+function bStaffIntro(clef){
+  return clef==='bass'
+    ?'Music is written on a staff: 5 lines with 4 spaces between them. The higher a note sits, the higher it sounds. The 𝄢 sign at the start is the bass clef: it marks the staff for low notes, usually played by your left hand. Its two dots sit either side of the 4th line from the bottom, and that line is F.'
+    :'Music is written on a staff: 5 lines with 4 spaces between them. The higher a note sits, the higher it sounds. The 𝄞 sign at the start is the treble clef: it marks the staff for higher notes, usually played by your right hand. Its curl wraps around the 2nd line from the bottom, and that line is G.';
+}
+// how to name the note by counting from a landmark you can always find
+function bLandmark(n,clef,s){
+  const lm=clef==='bass'?{letter:'F',step:6,where:'the F line (between the two dots of the bass clef)'}:{letter:'G',step:2,where:'the G line (the one the treble clef curls around)'};
+  const d=s-lm.step;
+  if(d===0) return `It sits right on ${lm.where}, so it is ${n.letter}.`;
+  if(Math.abs(d)>8) return `It is far ${d>0?'above':'below'} the staff, on extra short lines called ledger lines. Count each line and space ${d>0?'up':'down'} from the staff, one letter at a time.`;
+  const start=LETTERS.indexOf(lm.letter), path=[];
+  for(let k=0;k<=Math.abs(d);k++) path.push(LETTERS[((start+(d>0?k:-k))%7+7)%7]);
+  return `Start at ${lm.where} and count ${Math.abs(d)} step${Math.abs(d)>1?'s':''} ${d>0?'up':'down'}, saying a letter for every line and every space: ${path.join(', ')}. So this note is ${n.letter}. (Music letters only go from A to G, then start again.)`;
+}
+function bAccidental(n){
+  const fromKey=keyHas(n);
+  let t=n.acc==='sharp'
+    ?'The ♯ (sharp) sign means: play the very next key to the right, usually a black key.'
+    :'The ♭ (flat) sign means: play the very next key to the left, usually a black key.';
+  t+=fromKey
+    ?' Here it comes from the key signature, the sharps or flats at the start of every line. They apply to every note with that letter, all through the piece, unless a ♮ (natural) sign cancels them.'
+    :' It is written just before the note and lasts until the end of the bar. A ♮ (natural) sign cancels it.';
+  return t;
+}
+function bShape(dn){
+  if(!dn) return '';
+  const base=dn.replace('dotted ','');
+  const look={whole:'a hollow oval with no stem',half:'a hollow oval with a stem',quarter:'a filled-in oval with a stem',eighth:'a filled oval with a stem and one flag (or joined to its neighbours by one beam)',sixteenth:'a filled oval with a stem and two flags (or two beams)'}[base]||'';
+  return look?`This note looks like ${look}${dn.startsWith('dotted')?', with a small dot after it':''}, which makes it a ${dn} note.`:'';
+}
+function bDuration(dn,beats){
+  let t=`${bShape(dn)} A beat is the steady pulse of the music, like a clock ticking: tap your foot evenly along with it.`;
+  if(dn&&dn.startsWith('dotted')) t+=' The dot makes a note half as long again (a dotted half note = 2 + 1 = 3 beats).';
+  t+=beats>=1?` This note lasts ${fmtBeats(beats)}, so hold it for ${Math.round(beats)} tap${Math.round(beats)>1?'s':''}: count "${Array.from({length:Math.max(1,Math.round(beats))},(_,i)=>i+1).join(', ')}" out loud.`
+    :` This note lasts ${fmtBeats(beats)}: shorter than one tap, so ${beats>=.5?'two':'four'} of them fit in one tap ("1 and", or "1 e and a").`;
+  return t;
+}
+function bTimeText(){
+  return `The two numbers at the start (${meter.num} over ${meter.den}) are the time signature: the top number says how many beats are in each bar (the space between two bar lines), so you count ${Array.from({length:meter.num},(_,i)=>i+1).join(', ')} and start again.`;
+}
+const B_KEYBOARD='On the piano, the black keys come in groups of 2 and 3. Use them as signposts: every C is just left of a group of 2, every F just left of a group of 3.';
+const GLOSSARY={
+  Staff:'The 5 lines (and 4 spaces) that notes are written on. Higher on the staff means a higher sound.',
+  Clef:'The sign at the start of the staff. The treble clef 𝄞 is for higher notes (right hand); the bass clef 𝄢 is for lower notes (left hand).',
+  Note:'A sound. Its height on the staff says which key to play; its shape says how long to hold it.',
+  Beat:'The steady pulse of the music, like a clock ticking. Tap your foot to feel it.',
+  Bar:'A small section of music between two vertical lines (bar lines), holding the same number of beats each time. Also called a measure.',
+  'Time signature':'The two numbers at the start: the top one is how many beats are in each bar.',
+  'Key signature':'Sharps or flats at the start of each line. They apply to every note with that letter, all the way through.',
+  Sharp:'♯: play the very next key to the right (often a black key).',
+  Flat:'♭: play the very next key to the left (often a black key).',
+  Natural:'♮: cancels a sharp or flat, back to the plain (usually white) key.',
+  Octave:'The distance from one note to the next note with the same letter, 8 white keys up or down.',
+  'Middle C':'The C nearest the middle of the piano, a good home position.',
+  'Ledger line':'A short extra line for notes above or below the staff.',
+  Rest:'A sign for silence. Like notes, its shape tells you how long it lasts.',
+  Chord:'Three or more notes played at the same time.',
+};
+function bGlossary(words){
+  const box=$('#glossary'); if(!box) return;
+  if(!isBeginner()||!words.length){ box.innerHTML=''; return; }
+  box.innerHTML=`<details class="glossary"><summary>Music words in this step</summary><dl>${words.map(w=>`<dt>${esc(w)}</dt><dd>${esc(GLOSSARY[w])}</dd>`).join('')}</dl></details>`;
+}
+function bWordsFor(n,s,chord){
+  const w=['Staff','Clef','Note','Beat','Bar','Time signature'];
+  if(n&&n.acc){ w.push(n.acc==='sharp'?'Sharp':'Flat'); if(keyHas(n)) w.push('Key signature'); w.push('Natural'); }
+  if(n&&n.midi===60) w.push('Middle C');
+  if(s!=null&&(s<-1||s>9)) w.push('Ledger line');
+  w.push('Octave');
+  if(chord) w.push('Chord');
+  return w;
 }
 
 /* ---------- music helpers ---------- */
@@ -969,6 +1076,7 @@ function chordExplain(t){
     <div>Notes: <b>${notes.join(' · ')}</b></div>
     <div class="ct-feel">${feel[0].toUpperCase()+feel.slice(1)}.</div>${bass}
     <div class="ct-role">${role}</div>
+    ${isBeginner()?`<div class="ct-feel">A chord is three or more notes played together. Play ${notes.slice(0,3).join(', ')} at the same time${notes.length>3?', plus '+notes.slice(3).join(', '):''}: on the piano that is every other white key up from ${notes[0]} (counting black keys where there is a sharp or flat).</div>`:''}
     <div class="ct-src">${leadSheet?'Written in this lead sheet.':'Suggested by Musisc from the notes, so treat it as a guide.'}</div>`;
 }
 let chordTipT=0;
@@ -1510,7 +1618,7 @@ function loadAbc(abc){
   if(!nt.length) throw new Error('The notation has no notes to play.');
   vis=v; $('#abcText').value=abc;
   tuneBpm=hasTempo&&v.getBpm?v.getBpm():100;
-  setSpeed(1,'load');
+  setSpeed(isBeginner()?.75:1,'load'); // beginners start a little slower
   msPerMeasure=barMsOf(v,timer)|| (nt[1]?nt[1].milliseconds*4:2400);
   meter=(v.getMeterFraction&&v.getMeterFraction())||{num:4,den:4};
   const first=v.lines.find(l=>l.staff);
@@ -1538,7 +1646,7 @@ function loadAbc(abc){
   const comp=(v.metaText&&v.metaText.composer)||'';
   const noteCount=events.filter(e=>e.pitches.length).length;
   $('#meta').innerHTML=`<span><b>${esc(title)}</b>${comp?' · '+esc(comp):''}</span>
-    <span>Time <b>${meter.num}/${meter.den}</b>: ${meter.num} beats per bar, a ${beatUnit()} note gets 1 beat</span>
+    <span>Time <b>${meter.num}/${meter.den}</b>: ${isBeginner()?'count '+Array.from({length:meter.num},(_,i)=>i+1).join(', ')+' in every bar':meter.num+' beats per bar, a '+beatUnit()+' note gets 1 beat'}</span>
     <span>Key <b>${keyName}</b>: ${nAcc?nAcc+' '+(keyPref==='flat'?'flat':'sharp')+(nAcc>1?'s':'')+' in the key signature':'no sharps or flats'}</span>
     <span><b>${noteCount}</b> notes</span>`;
   // keyboard range
@@ -1658,8 +1766,9 @@ function renderLesson(ev){
     $('#chips').innerHTML='';
     $('#staffBox').innerHTML='';
     steps.push(['Lift your hands',`A rest means no sound. Keep counting the beat (${fmtBeats(beats)}) so you come back in on time.`]);
+    if(isBeginner()) steps.push(['What a rest looks like','Rests are symbols for silence. Like notes, their shape tells you how long: a whole rest hangs below a line, a half rest sits on top of a line, a quarter rest looks like a squiggle, and an eighth rest looks like a small 7. Keep tapping your foot so you come back in at the right moment.']);
     $('#steps').innerHTML=steps.map((s,i)=>`<li><span class="n">${i+1}</span><span><b>${s[0]}.</b> ${s[1]}</span></li>`).join('');
-    $('#dockNow').textContent='Rest';
+    $('#dockNow').textContent='Rest'; bGlossary(isBeginner()?['Rest','Beat','Bar']:[]);
     return;
   }
   $('#bigName').style.fontSize='';
@@ -1697,8 +1806,17 @@ function renderLesson(ev){
   else count+=' It is shorter than one beat, so play it quickly and move on.';
   steps.push(['Count it',count]);
   steps.push(['Play it', $('#practice').checked?'Press the glowing key on the piano below (or your own piano). The lesson moves on when you get it right.':'Press "Hear it", then play it yourself and press Next.']);
+  if(isBeginner()){ // the same steps, with the theory explained from the ground up
+    const b=[['What you see',bStaffIntro(clef)],['Name the note',read.split(' The '+(n.acc==='sharp'?'sharp':'flat'))[0]+' '+bLandmark(n,clef,s)]];
+    if(n.acc) b.push(['Sharp or flat',bAccidental(n)]);
+    b.push(['Find it on the piano',B_KEYBOARD+' '+find]);
+    b.push(['How long to hold it',bDuration(dn,beats)+' '+bTimeText()]);
+    b.push(steps[steps.length-1]);
+    steps.splice(0,steps.length,...b);
+  }
   $('#steps').innerHTML=steps.map((t,i)=>`<li><span class="n">${i+1}</span><span><b>${t[0]}.</b> ${esc(t[1])}</span></li>`).join('');
   $('#dockNow').textContent='Now: '+ev.pitches.map(p=>info(p.midi).full).join(' + ');
+  bGlossary(isBeginner()?bWordsFor(n,s,chord):[]);
 }
 function keyHas(n){
   const k=vis&&vis.lines.find(l=>l.staff).staff[0].key; if(!k) return false;
@@ -3166,6 +3284,9 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 /* ---------- sidebar and "What's new" ----------
    The changelog: add an entry here with every update (newest first). Tags: new, improved, fixed. */
 const CHANGELOG=[
+  {date:'2026-11-29',items:[
+    ['new','Beginner mode: one switch in the menu for a simpler screen, a slower speed and simpler chords, with every lesson step explained in plain words (the staff and clefs, naming a note from a landmark, sharps and flats, how long to hold a note) plus a "Music words" glossary.'],
+  ]},
   {date:'2026-11-26',items:[
     ['fixed','Mic practice and the tuner on laptops: steadier listening (also in battery saver or behind other windows), quiet built-in mics now work, and clear messages when the mic is blocked, busy in another app, or not hearing anything.'],
     ['improved','Louder, clearer sound: a stronger output stage with a limiter so it never distorts, plus a Volume slider that goes up to 200% for quiet phone and laptop speakers.'],
@@ -3253,6 +3374,8 @@ function wireSidebar(){
 }
 
 wireChordPanel(); wireTuner(); wireSidebar(); buildInstPicker(); applyInstUI();
+setBeginner(beginner,true);
+$('#beginnerBtn').onclick=()=>{ setBeginner(!beginner); if(innerWidth<=900) sidebarOpen(false); };
 $('#volIn').oninput=e=>setVolume(+e.target.value); setVolume(volumePct);
 $('#handsSel').onchange=e=>{ handMode=e.target.value; try{ localStorage.setItem('smc.hands',handMode); }catch(x){} if(play) pauseDemo(); reloadKeep(); };
 // the More menu closes after a choice or a click anywhere else
