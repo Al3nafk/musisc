@@ -418,15 +418,38 @@ const SYNTH={
   trombone:{wave:'sawtooth',lp:f=>Math.min(3800,f*5),q:1,vib:.002,att:.05,sus:.9,rel:.14,level:.22,brass:1},
   voice:{wave:'sawtooth',lp:f=>4000,q:.5,vib:.007,att:.08,sus:.9,rel:.2,level:.5,formants:[[800,1,6],[1150,.5,8],[2900,.22,10]]},
 };
+// electric guitar amp tones: clean, overdrive and distortion (picked in the menu when the electric guitar is chosen)
+const EG_TONES={clean:'Clean',overdrive:'Overdrive',distortion:'Distortion'};
+let egTone=(()=>{ try{ const v=localStorage.getItem('smc.egtone'); return EG_TONES[v]?v:'clean'; }catch(e){ return 'clean'; } })();
+const egCurves={};
+function egCurve(kind){
+  if(egCurves[kind]) return egCurves[kind];
+  const n=1024, c=new Float32Array(n);
+  for(let i=0;i<n;i++){ const x=i/(n/2)-1;
+    c[i]=kind==='distortion'
+      ? (x>=0?1-Math.exp(-x*28):-(1-Math.exp(x*22)))*.95   // hard, slightly uneven clipping
+      : Math.tanh(x*5)/Math.tanh(5);                        // soft, warm clipping
+  }
+  return egCurves[kind]=c;
+}
+function egChain(src){ // the amp: returns the last node
+  if(egTone==='clean'){ const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=5200; lp.Q.value=.4; src.connect(lp); return {node:lp,level:.95}; }
+  const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=egTone==='distortion'?140:90;
+  const sh=ctx.createWaveShaper(); sh.curve=egCurve(egTone); sh.oversample='2x';
+  const mid=ctx.createBiquadFilter(); mid.type='peaking'; mid.frequency.value=egTone==='distortion'?650:900; mid.Q.value=.9; mid.gain.value=egTone==='distortion'?-6:3;
+  const cab=ctx.createBiquadFilter(); cab.type='lowpass'; cab.frequency.value=egTone==='distortion'?3000:3400; cab.Q.value=.7;
+  src.connect(hp); hp.connect(sh); sh.connect(mid); mid.connect(cab);
+  return {node:cab,level:.3};
+}
 function instTone(tb,midi,when,end,out,vel){
   const f=440*Math.pow(2,(midi-69)/12), g=ctx.createGain(); g.connect(out);
   if(tb==='guitar'||tb==='eguitar'||tb==='bass'||tb==='uke'){
     const ks=ksBuffer(midi,tb), src=ctx.createBufferSource(); src.buffer=ks.buf; src.playbackRate.value=ks.rate;
     let node=src;
-    if(tb==='eguitar'){ const sh=ctx.createWaveShaper(), c=new Float32Array(256); for(let i=0;i<256;i++){ const x=i/128-1; c[i]=Math.tanh(x*2.2)/Math.tanh(2.2); } sh.curve=c; const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=3600; src.connect(sh); sh.connect(lp); node=lp; }
+    let egLvl=1; if(tb==='eguitar'){ const a=egChain(src); node=a.node; egLvl=a.level; }
     if(tb==='bass'){ const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1400; src.connect(lp); node=lp; }
     node.connect(g);
-    const lvl=vel*(tb==='bass'?1.5:tb==='eguitar'?.7:1.1);
+    const lvl=vel*(tb==='bass'?1.5:tb==='eguitar'?egLvl:1.1);
     g.gain.setValueAtTime(lvl,when); g.gain.setTargetAtTime(0,end,tb==='uke'?.06:.09);
     src.start(when); src.stop(Math.min(when+ks.buf.duration/ks.rate,end+.8));
     return;
@@ -502,6 +525,36 @@ function tagClefs(v,evs){
       if(hit){ p.clef=hit.clef; hit.midis.splice(hit.midis.indexOf(m),1); } else p.clef=p.midi>=60?'treble':'bass'; });
   });
 }
+/* Playing techniques written on the score (from a photo of guitar music, or the ABC itself): each note
+   remembers its annotations, and the lesson explains how to play them. */
+const TECHS=[
+  {re:/^(h|h[.]?o[.]?|hammer(-| )?on)$/i, name:'Hammer-on', how:'Pick the note before it, then bring a fretting finger down hard on this fret without picking again, so the note sounds from the "hammer" alone.'},
+  {re:/^(p|p[.]?o[.]?|pull(-| )?off)$/i, name:'Pull-off', how:'Keep both fingers down, pick the higher note, then pull the top finger off the string with a little sideways flick so this lower note sounds without picking.'},
+  {re:/^(sl[.]?|slide|[/]|[\\]|s)$/i, name:'Slide', how:'Keep pressing the string and slide the same finger along the neck to this fret, so the pitch glides. Only pick the first note.'},
+  {re:/^let ring/i, name:'Let ring', how:'Let the notes keep sounding into each other: do not lift your fingers or mute the strings until the marking ends.'},
+  {re:/^p[.]? ?m[.]?$/i, name:'Palm mute', how:'Rest the side of your picking hand lightly on the strings right by the bridge, so the notes sound short and chunky.'},
+  {re:/^(bend|b(?=$| |[0-9])|full|1[/]2|1[/]4|½|¼)/i, name:'Bend', how:'Fret the note, then push the string sideways (towards the ceiling on the top strings) until it reaches the higher pitch. "Full" means one whole step (2 frets) higher, "1/2" a half step (1 fret).'},
+  {re:/^(rel[.]?|release|pb|r)$/i, name:'Release', how:'Let a bent string come back down to its normal pitch while it still rings.'},
+  {re:/^(vib[.]?|vibrato|~+)$/i, name:'Vibrato', how:'While the note rings, rock the string up and down a little, again and again, so the pitch wobbles.'},
+  {re:/^(harm[.]?|n[.]?h[.]?|a[.]?h[.]?|harmonic)/i, name:'Harmonic', how:'Touch the string lightly right above the fret wire (do not press it down), pick, and lift the finger straight away for a bell-like note.'},
+  {re:/^(t|tap|tapping)$/i, name:'Tapping', how:'Tap this fret with a finger of your picking hand, then pull it off to the note your fretting hand holds.'},
+  {re:/^(x|dead|mute)$/i, name:'Dead note', how:'Lay a fretting finger across the string without pressing it down and pick: you get a click, not a pitch.'},
+  {re:/^(tr|trill)$/i, name:'Trill', how:'Quickly hammer on and pull off between this note and the note above, again and again, for as long as the note lasts.'},
+  {re:/^gliss/i, name:'Glissando', how:'Slide smoothly from this note to the next, letting every pitch in between sound.'},
+];
+function techOf(text){ const t=String(text||'').trim(); return TECHS.find(x=>x.re.test(t))||null; }
+function tagTech(v,evs){
+  const map={};
+  v.lines.forEach(l=>l.staff&&l.staff.forEach(st=>(st.voices||[]).forEach(vo=>vo.forEach(el=>{
+    if(el.el_type!=='note'||el.startChar==null) return;
+    const found=[];
+    (el.chord||[]).forEach(c=>{ if(c.position&&c.position!=='default'){ const t=techOf(c.name); if(t&&!found.includes(t)) found.push(t); } });
+    (el.decoration||[]).forEach(d=>{ const t=d==='slide'?TECHS[2]:d==='trill'?techOf('tr'):null; if(t&&!found.includes(t)) found.push(t); });
+    if(found.length) map[el.startChar]=found;
+  }))));
+  evs.forEach(ev=>{ ev.tech=[]; ev.startChars.forEach(sc=>(map[sc]||[]).forEach(t=>{ if(!ev.tech.includes(t)) ev.tech.push(t); })); });
+}
+function techSteps(ev){ return (ev&&ev.tech||[]).map(t=>[t.name,t.how]); }
 function dimOtherHand(v){ // fades the staff you are not playing
   document.querySelectorAll('#score .dim-hand').forEach(e=>e.classList.remove('dim-hand'));
   if(!handsActive()) return;
@@ -561,6 +614,7 @@ function applyInstUI(){
   const lbl=$('#dockLabel');
   lbl.innerHTML=piano?'<i class="sw r"></i>Right hand <i class="sw l"></i>Left hand · notes fall onto the key to press':esc(INST.name)+' guide: where to play the current note';
   const pc=$('#practice'); if(pc) pc.closest('label').hidden=!piano;
+  const eg=$('#egToneLbl'); if(eg){ eg.hidden=INST.sound!=='eguitar'; $('#egToneSel').value=egTone; }
   $('#micBtn').title=`Play on your own ${piano?'piano':instNoun()}: Musisc listens and guides you`;
   $('#pedalLbl').hidden=!(INST.sound==='piano');
   updateHandsUI();
@@ -653,6 +707,7 @@ function renderInstLesson(ev){
   const concert=INST.transpose?(()=>{ const t=INST.transpose; INST.transpose=0; const c=info(p.midi).full; INST.transpose=t; return c; })():'';
   const chips=[n.full, clef==='bass'?'Bass clef':'Treble clef', INST.name];
   if(concert&&INST.transpose!==12) chips.push('Sounds as '+concert);
+  (e.tech||[]).forEach(t=>chips.push(t.name));
   if(p.midi<INST.range[0]||p.midi>INST.range[1]) chips.push('Out of range');
   $('#chips').innerHTML=chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('');
   $('#staffBox').innerHTML=staffSvg(s,clef,n,p.whole);
@@ -671,6 +726,7 @@ function renderInstLesson(ev){
   let count=`${dn?'A '+dn+' note':'This note'} lasts ${fmtBeats(beats)} in ${meter.num}/${meter.den} time.`;
   if(beats>=1) count+=` Count "${Array.from({length:Math.max(1,Math.round(beats))},(_,i)=>i+1).join(', ')}" while it sounds.`;
   steps.push(['Count it',count]);
+  techSteps(e).forEach(t=>steps.push(t));
   steps.push(['Play it',`Press "Hear it", then ${INST.id==='voice'?'sing':'play'} it and press Next. Or press "Practice with mic" and Musisc will listen to your ${noun}.`]);
   if(isBeginner()){
     steps[0]=['Name the note',read.split(' The '+(n.acc==='sharp'?'sharp':'flat'))[0]+' '+bLandmark(n,clef,s)];
@@ -1385,13 +1441,37 @@ function addStrums(list,name,startMs,endMs,velMul=1){
     order.forEach((m,i)=>list.push({midi:m,start:at+i*(c==='D'?11:9),end:until,vel:vel*(c==='U'?.8:1),tb}));
   }
 }
-function previewStrum(){
-  audio();
+// the strumming demo loops the pattern (two bars at a time) until you press Pause
+let strumDemo=null;
+function strumDemoChord(){
   const at=events[cur]?events[cur].ms:0, c=chordLine.filter(x=>x.ms<=at+1).pop()||chordLine[0];
-  const name=c?c.name:(keyMinor?SHARP_N[keyTonic]+'m':SHARP_N[keyTonic]);
-  const list=[]; addStrums(list,name,barOrigin,barOrigin+msPerMeasure*2-1,1.2);
-  const t0=ctx.currentTime+.08, sp=speed();
-  list.forEach(n=>tone(n.midi,t0+(n.start-barOrigin)/1000/sp,Math.max(.08,(n.end-n.start)/1000/sp),undefined,n.vel,false,n.tb));
+  return c?c.name:(keyMinor?SHARP_N[keyTonic]+'m':SHARP_N[keyTonic]);
+}
+function setStrumBtn(on){
+  const b=$('#strumPlay'); if(!b) return;
+  b.innerHTML=on?'<svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg> Pause':'<svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M7 4v16l13-8z"/></svg> Play';
+  b.setAttribute('aria-pressed',String(!!on));
+}
+function stopStrum(){
+  if(!strumDemo) return;
+  clearTimeout(strumDemo.timer);
+  try{ const g=strumDemo.out, t=ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+.06); setTimeout(()=>{ try{ g.disconnect(); }catch(e){} },120); }catch(e){}
+  strumDemo=null; setStrumBtn(false);
+}
+function previewStrum(){
+  audio(); stopStrum();
+  if(play) pauseDemo();
+  const out=ctx.createGain(); out.connect(master);
+  const d=strumDemo={out,t:ctx.currentTime+.08,timer:0};
+  const chunk=()=>{
+    if(strumDemo!==d) return;
+    const list=[]; addStrums(list,strumDemoChord(),barOrigin,barOrigin+msPerMeasure*2-1,1.2);
+    const sp=speed();
+    list.forEach(n=>tone(n.midi,d.t+(n.start-barOrigin)/1000/sp,Math.max(.08,(n.end-n.start)/1000/sp),out,n.vel,false,n.tb));
+    d.t+=msPerMeasure*2/1000/sp;
+    d.timer=setTimeout(chunk,Math.max(50,(d.t-ctx.currentTime-.4)*1000));
+  };
+  chunk(); setStrumBtn(true);
 }
 
 // ---- the panel ----
@@ -1427,7 +1507,7 @@ function wireChordPanel(){
   $('#simplifyBtn').onclick=()=>{ simplifyOn=!simplifyOn; try{ localStorage.setItem('smc.simplify',simplifyOn?'on':'off'); }catch(e){} reloadKeep(); };
   $('#chordGrid').onclick=e=>{ const b=e.target.closest('[data-chord]'); if(b) openChordPop(b,b.dataset.chord); };
   $('#strumSel').onchange=e=>{ strumId=e.target.value; try{ localStorage.setItem('smc.strum',strumId); }catch(x){} renderChordPanel(); previewStrum(); };
-  $('#strumPlay').onclick=previewStrum;
+  $('#strumPlay').onclick=()=>{ if(strumDemo) stopStrum(); else previewStrum(); };
   $('#strumUse').onchange=e=>{ strumUse=e.target.checked; try{ localStorage.setItem('smc.strumUse',strumUse?'on':'off'); }catch(x){} };
 }
 
@@ -1641,7 +1721,7 @@ function loadAbc(abc){
     }).sort((a,b)=>b.midi-a.midi);
     return {ms:e.milliseconds, gap, els:(e.elements||[]).flat(), pitches, startChars:e.startCharArray||[e.startChar]};
   });
-  tagClefs(v,events);
+  tagClefs(v,events); tagTech(v,events);
   applyPart(events); updateHandsUI(); dimOtherHand(v);
   closeChordPop(); buildChordLine(v);
   // meta
@@ -1808,6 +1888,7 @@ function renderLesson(ev){
   if(beats>=1) count+=` Count out loud: "${Array.from({length:Math.max(1,Math.round(beats))},(_,i)=>i+1).join(', ')}" while you hold the key.`;
   else count+=' It is shorter than one beat, so play it quickly and move on.';
   steps.push(['Count it',count]);
+  techSteps(ev).forEach(t=>steps.push(t));
   steps.push(['Play it', $('#practice').checked?'Press the glowing key on the piano below (or your own piano). The lesson moves on when you get it right.':'Press "Hear it", then play it yourself and press Next.']);
   if(isBeginner()){ // the same steps, with the theory explained from the ground up
     const b=[['What you see',bStaffIntro(clef)],['Name the note',read.split(' The '+(n.acc==='sharp'?'sharp':'flat'))[0]+' '+bLandmark(n,clef,s)]];
@@ -1974,7 +2055,7 @@ function scheduleAhead(){
 }
 let resumeIdx=null; // where Play continues after a pause
 function pauseDemo(){ if(!play) return; resumeIdx=Math.max(0,play.idx); stopDemo(); goTo(resumeIdx,false); setPlayBtn(false); }
-function playOrResume(){ if(play) return pauseDemo(); const from=resumeIdx!=null?resumeIdx:firstNoteIndex(); resumeIdx=null; startDemo(from); }
+function playOrResume(){ stopStrum(); if(play) return pauseDemo(); const from=resumeIdx!=null?resumeIdx:firstNoteIndex(); resumeIdx=null; startDemo(from); }
 function stopDemo(){
   if(!play) return;
   cancelAnimationFrame(play.raf); clearInterval(play.timer); metroCut();
@@ -2043,6 +2124,9 @@ Rules:
 - Transcribe every measure in order: correct pitches and octaves, accidentals, note lengths, rests, ties, repeats and bar lines. Every bar must add up to the time signature (pickup bars excepted). Put about 4 bars on each line.
 - For two staves (piano grand staff) write: %%score {1 2}, V:1 clef=treble, V:2 clef=bass (before K:), then alternate [V:1] and [V:2] lines covering the same bars.
 - Add lyrics with w: lines only if lyrics are printed under the notes.
+- Guitar and bass music: if there is a TAB staff under the notation staff, transcribe the notation staff and use the TAB only to check pitches. If there is only TAB, work out each pitch from the string and fret number (standard tuning E2 A2 D3 G3 B3 E4 unless another tuning is printed, plus any capo), and write it an octave higher, the way guitar music is written. Write chords (several frets at once) as [ ] chords.
+- Keep every playing technique that is printed, as a text annotation placed just before the note it belongs to, using exactly these words: "^H" hammer-on, "^P" pull-off, "^sl." slide (also slide in/out), "^let ring" let ring, "^P.M." palm mute, "^bend" bend (use "^bend 1/2" or "^bend full" when the amount is printed), "^rel." bend release, "^vib." vibrato, "^harm." harmonic, "^T" tapping, "^x" dead (muted) note, "^tr" trill, "^gliss." glissando. A staccato dot is a . before the note. For a hammer-on, pull-off or slide, put the annotation on the note it lands on (the second note), and put both notes inside a slur ( ) like the printed curve. A let ring or palm mute that lasts several notes gets one annotation on its first note.
+- Do not drop grace notes ({ } before the note), ties, fermatas (H before the note), accents (L before the note) or dynamics ("_p", "_mf", "_f").
 - If a passage is hard to read, make your best guess rather than leaving it out.
 - If the image does not contain sheet music, reply with exactly NOT_SHEET_MUSIC.
 Reply with only the ABC notation inside a single \`\`\`abc code block.`;
@@ -2807,8 +2891,97 @@ async function searchSource(id, q, page, gen){
     return res.total;
   }catch(e){ if(gen!==findGen) return 0; if(page===1) sec.hidden=true; return -1; }
 }
+/* ---------- YouTube play-along ----------
+   Paste a YouTube link in the search bar: the video opens here with speed and A-B loop controls for
+   practising along, Musisc looks up its title, searches the free libraries for it, and links to tab and
+   sheet-music sites. (A browser cannot reach a YouTube video's sound, so it cannot be turned into notes;
+   a screenshot or photo of a tab or score can, with Upload or Photo.) */
+function ytLink(q){
+  const m=String(q||'').trim().match(/^(?:https?:[/][/])?(?:www[.]|m[.]|music[.])?(?:youtube[.]com[/](?:watch[?](?:.*&)?v=|shorts[/]|embed[/]|live[/])|youtu[.]be[/])([A-Za-z0-9_-]{11})/);
+  return m?m[1]:null;
+}
+const YT={id:null,frame:null,t:0,rate:1,a:null,b:null,loop:false,poll:0};
+function ytSend(func,args){ try{ YT.frame&&YT.frame.contentWindow.postMessage(JSON.stringify({event:'command',func,args:args||[]}),'*'); }catch(e){} }
+function ytListen(){ try{ YT.frame&&YT.frame.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*'); }catch(e){} }
+addEventListener('message',e=>{
+  if(!YT.frame||e.source!==YT.frame.contentWindow) return;
+  let d=e.data; try{ if(typeof d==='string') d=JSON.parse(d); }catch(x){ return; }
+  if(d&&d.event==='infoDelivery'&&d.info&&typeof d.info.currentTime==='number'){
+    YT.t=d.info.currentTime;
+    if(YT.loop&&YT.a!=null&&YT.b!=null&&YT.t>=YT.b) ytSend('seekTo',[YT.a,true]);
+    const o=$('#ytTime'); if(o) o.textContent=fmtClock(YT.t);
+  }
+});
+function fmtClock(t){ t=Math.max(0,t||0); return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'); }
+function ytSongName(t){
+  return String(t||'')
+    .replace(/\s*[(\[][^)\]]*(official|video|audio|lyric|live|remaster|hd|4k|mv|visuali[sz]er)[^)\]]*[)\]]/ig,'')
+    .replace(/\s*[|｜].*$/,'').replace(/\s+(official\s+)?(music\s+)?video$/i,'').replace(/\s{2,}/g,' ').trim();
+}
+function ytClose(){ clearInterval(YT.poll); YT.frame=null; YT.id=null; const b=$('#ytBox'); if(b){ b.hidden=true; b.innerHTML=''; } }
+function ytLinks(title){
+  const q=encodeURIComponent(title||''), fret=INST.view==='fret';
+  const L=[
+    fret?['Ultimate Guitar tabs','https://www.ultimate-guitar.com/search.php?search_type=title&value='+q]:null,
+    fret?['Songsterr tabs','https://www.songsterr.com/?pattern='+q]:null,
+    ['MuseScore sheet music','https://musescore.com/sheetmusic?text='+q],
+    ['IMSLP (classical)','https://imslp.org/index.php?title=Special:Search&search='+q],
+  ].filter(Boolean);
+  return L.map(([n,u])=>`<a class="btn mini" href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join('');
+}
+async function ytOpen(q){
+  const id=ytLink(q); if(!id) return;
+  ytClose(); YT.id=id; YT.a=YT.b=null; YT.loop=false; YT.rate=1; YT.t=0;
+  findGen++; $('#findResults').innerHTML='';
+  const box=$('#ytBox'), url='https://www.youtube.com/watch?v='+id;
+  box.hidden=false;
+  box.innerHTML=`<div class="yt-head"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#e62117" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .6 12a31 31 0 0 0 .4 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .4-4.8 31 31 0 0 0-.4-4.8z"/><path fill="#fff" d="M9.7 15.1V8.9l5.4 3.1z"/></svg><b id="ytTitle">YouTube video</b><button type="button" class="btn mini" id="ytCloseBtn" aria-label="Close the video">Close</button></div>
+  <div class="yt-frame"><iframe id="ytFrame" src="https://www.youtube.com/embed/${id}?enablejsapi=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}" title="YouTube video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+  <div class="yt-ctl" role="group" aria-label="Practice controls">
+    <button type="button" class="btn mini" data-yt="back" title="Jump back 5 seconds">⟲ 5 s</button>
+    <span class="sep"></span><span class="small">Speed</span>
+    ${[.5,.75,1].map(r=>`<button type="button" class="btn mini" data-rate="${r}" aria-pressed="${r===1}">${r===1?'Normal':Math.round(r*100)+'%'}</button>`).join('')}
+    <span class="sep"></span>
+    <button type="button" class="btn mini" data-yt="a" title="Mark where the bit you want to practise starts">Loop start</button>
+    <button type="button" class="btn mini" data-yt="b" title="Mark where it ends; the video then repeats that bit">Loop end</button>
+    <button type="button" class="btn mini" data-yt="loop" aria-pressed="false" disabled>Repeat A–B</button>
+    <span class="small" id="ytLoopTxt"></span>
+    <span class="small" style="margin-left:auto">At <b id="ytTime">0:00</b></span>
+  </div>
+  <p class="small">Play along with the video: slow it down and repeat a hard bit. Musisc cannot turn a video's sound into notes, but it can read the sheet music or tab: pick one below, or upload a screenshot or photo of it. <a href="${url}" target="_blank" rel="noopener">Open on YouTube ↗</a> if the video does not show here.</p>
+  <div class="yt-links" id="ytLinks">${ytLinks('')}</div>`;
+  YT.frame=$('#ytFrame');
+  YT.frame.onload=ytListen;
+  YT.poll=setInterval(ytListen,1500);
+  $('#ytCloseBtn').onclick=()=>{ ytClose(); findClearShow(); };
+  box.querySelector('.yt-ctl').onclick=e=>{
+    const r=e.target.closest('[data-rate]');
+    if(r){ YT.rate=+r.dataset.rate; ytSend('setPlaybackRate',[YT.rate]); box.querySelectorAll('[data-rate]').forEach(x=>x.setAttribute('aria-pressed',String(x===r))); return; }
+    const b=e.target.closest('[data-yt]'); if(!b) return; const k=b.dataset.yt;
+    if(k==='back') ytSend('seekTo',[Math.max(0,YT.t-5),true]);
+    if(k==='a'){ YT.a=YT.t; if(YT.b!=null&&YT.b<=YT.a){ YT.b=null; YT.loop=false; } }
+    if(k==='b'){ if(YT.a==null) YT.a=0; if(YT.t>YT.a+.5){ YT.b=YT.t; YT.loop=true; ytSend('seekTo',[YT.a,true]); ytSend('playVideo'); } }
+    if(k==='loop'){ YT.loop=!YT.loop; if(YT.loop&&YT.a!=null) ytSend('seekTo',[YT.a,true]); }
+    const lb=box.querySelector('[data-yt="loop"]'); lb.disabled=!(YT.a!=null&&YT.b!=null); lb.setAttribute('aria-pressed',String(YT.loop&&!lb.disabled));
+    $('#ytLoopTxt').textContent=YT.a!=null?('A '+fmtClock(YT.a)+(YT.b!=null?' → B '+fmtClock(YT.b):' → press Loop end')):'';
+  };
+  findClearShow();
+  // the video's title: show it, search the free libraries for it, and link to tab and score sites
+  let title='';
+  try{ const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent(url)); const d=await r.json(); if(d&&d.title) title=d.title; }catch(e){}
+  if(YT.id!==id) return;
+  const song=ytSongName(title);
+  if(title) $('#ytTitle').textContent=title;
+  $('#ytLinks').innerHTML=ytLinks(song);
+  const tune=song.includes(' - ')?song.split(' - ').slice(1).join(' - ').trim():song; // "Artist - Song": search the song name
+  if(tune){ $('#findIn').value=tune; findFoot(); findClearShow(); await searchOnline(tune);
+    if(YT.id===id&&!document.querySelector('#findResults .hit')) setStatus('No free sheet music for "'+esc(tune)+'" in the libraries (most popular songs are still under copyright). Try the tab and sheet-music links under the video, then upload a screenshot of the tab or score and Musisc will read it.'); }
+  else setStatus('Video opened. Type the song name in the search bar to look for its sheet music or tab.');
+}
 async function searchOnline(q){
   if(!navigator.onLine){ findFoot(); return; }
+  if(typeof ytLink==='function'&&ytLink(q)) return ytOpen(q);
+  setTimeout(findClearShow,0);
   findQ=q; const gen=++findGen;
   $('#findResults').innerHTML=Object.keys(SOURCES).map(id=>`<section data-src="${id}"><h3>${SOURCES[id].name} <span>searching…</span></h3><div class="grid"></div></section>`).join('');
   setStatus('<span class="spin"></span><span>Searching for "'+esc(q)+'"…</span>');
@@ -2829,7 +3002,15 @@ async function openOnline(id, key, btn){
   }catch(e){ setStatus('Could not open that piece: '+esc(e.message||'unknown error'),'err'); }
 }
 $('#findForm').onsubmit=e=>{ e.preventDefault(); const q=$('#findIn').value.trim(); if(q) searchOnline(q); };
-$('#findIn').oninput=findFoot;
+function findClearShow(){ const c=$('#findClear'); if(c) c.hidden=!($('#findIn').value||$('#findResults').children.length); }
+function clearFind(){
+  findGen++; findQ=''; $('#findIn').value=''; $('#findResults').innerHTML=''; findFoot(); findClearShow();
+  if(typeof ytClose==='function') ytClose();
+  setStatus('');
+}
+$('#findIn').oninput=()=>{ findFoot(); findClearShow(); };
+$('#findIn').onkeydown=e=>{ if(e.key==='Escape'){ e.preventDefault(); clearFind(); $('#findIn').blur(); } };
+$('#findClear').onclick=()=>{ clearFind(); $('#findIn').focus(); };
 $('#findResults').onclick=e=>{ const b=e.target.closest('.hit'); if(b) openOnline(b.dataset.src, b.dataset.key, b); };
 addEventListener('online',findFoot); addEventListener('offline',findFoot);
 if(OFFLINE) $('#find').hidden=true; else findFoot();
@@ -3288,6 +3469,11 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
    The changelog: add an entry here with every update (newest first). Tags: new, improved, fixed. */
 const CHANGELOG=[
   {date:'2026-11-29',items:[
+    ['new','Paste a YouTube link in the search bar: the video opens in Musisc with slow-down (50%, 75%) and an A-B loop to practise a hard bit, and Musisc searches for the sheet music for the song, with links to tab and score sites.'],
+    ['new','Electric guitar tones: Clean, Overdrive and Distortion, picked under Your instrument in the menu.'],
+    ['improved','Reading guitar music: slides, hammer-ons, pull-offs, let ring, palm mutes, bends, vibrato, harmonics and more are now kept from the photo, and the lesson explains how to play each one.'],
+    ['improved','The strumming demo now loops until you press Pause.'],
+    ['improved','The search bar has an X to clear it and its results (or press Esc).'],
     ['improved','Beginner mode has its own layout: a "Start here" guide (pick a song, listen, learn it), bigger text and buttons, the lesson given more room, and letters on every piano key.'],
     ['new','Beginner mode: one switch in the menu for a simpler screen, a slower speed and simpler chords, with every lesson step explained in plain words (the staff and clefs, naming a note from a landmark, sharps and flats, how long to hold a note) plus a "Music words" glossary.'],
   ]},
@@ -3377,6 +3563,10 @@ function wireSidebar(){
   updateLogBadge();
 }
 
+$('#egToneSel').onchange=e=>{ egTone=EG_TONES[e.target.value]?e.target.value:'clean'; try{ localStorage.setItem('smc.egtone',egTone); }catch(x){}
+  audio(); const t=ctx.currentTime+.05; [40,47,52].forEach((m,i)=>tone(m,t+i*.012,.7,undefined,.5,false,'eguitar')); [52,55,57,59].forEach((m,i)=>tone(m,t+.85+i*.22,.24,undefined,.5,false,'eguitar'));
+  setStatus(EG_TONES[egTone]+' guitar tone. '+({clean:'A bright, unprocessed amp sound, as on most pop and funk parts.',overdrive:'A warm, slightly broken-up amp sound, as on blues and classic rock.',distortion:'A thick, heavily driven sound, as on hard rock and metal riffs.'})[egTone]);
+};
 wireChordPanel(); wireTuner(); wireSidebar(); buildInstPicker(); applyInstUI();
 setBeginner(beginner,true);
 // "Start here" guide for beginners: each step does its job and gets ticked off
