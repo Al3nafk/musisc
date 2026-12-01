@@ -3500,6 +3500,7 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 })();
 const CHANGELOG=[
   {date:'2026-12-01',items:[
+    ['fixed','No more big empty gap between the score and Chords in this song when the lesson is long.'],
     ['new','Resize the score and the lesson: drag the handle between them to give either one more room (double-click it to reset). Musisc remembers your choice.'],
   ]},
   {date:'2026-11-29',items:[

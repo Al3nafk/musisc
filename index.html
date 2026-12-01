@@ -271,7 +271,7 @@ select.btn{padding-right:10px}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 .workspace{display:grid;gap:16px;padding-block:16px 24px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:980px){.workspace{grid-template-columns:minmax(320px,var(--lw,var(--lwd,1.65fr))) 14px minmax(300px,1fr);column-gap:2px;align-items:start}}
+@media (min-width:980px){.workspace{grid-template-columns:minmax(320px,var(--lw,var(--lwd,1.65fr))) 14px minmax(300px,1fr);grid-template-rows:auto 1fr;column-gap:2px;align-items:start}}
 .ws-split{display:none}
 @media (min-width:980px){
   .ws-split{display:block;grid-column:2;grid-row:1 / span 2;align-self:stretch;position:relative;cursor:col-resize;touch-action:none;border-radius:7px;outline:none}
@@ -784,7 +784,7 @@ select.btn{padding-right:10px}
 
 </div>
 <script src="abcjs-basic-min.js"></script>
-<script src="app.js?v=e791c526d5"></script>
+<script src="app.js?v=e7cd42f574"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
