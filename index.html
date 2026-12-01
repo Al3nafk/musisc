@@ -110,7 +110,7 @@ body.beginner .big{font-size:4rem}
 body.beginner .hero-txt h2{font-size:1.3rem}
 body.beginner .addcard .hint,body.beginner .addcard .foot,body.beginner .inst-note{display:none}
 body.beginner .kw{font-size:.7rem;font-weight:600}
-@media (min-width:980px){ body.beginner .workspace{grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr)} }
+@media (min-width:980px){ body.beginner .workspace{--lwd:1.15fr} }
 @media (max-width:979px){ body.beginner .workspace{display:flex;flex-direction:column} body.beginner .lesson-panel{order:-1} }
 @media (max-width:640px){ .b-steps{grid-template-columns:minmax(0,1fr)} .b-step{padding:10px} }
 /* What's new */
@@ -271,7 +271,16 @@ select.btn{padding-right:10px}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 .workspace{display:grid;gap:16px;padding-block:16px 24px;grid-template-columns:minmax(0,1fr)}
-@media (min-width:980px){.workspace{grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);align-items:start}}
+@media (min-width:980px){.workspace{grid-template-columns:minmax(320px,var(--lw,var(--lwd,1.65fr))) 14px minmax(300px,1fr);column-gap:2px;align-items:start}}
+.ws-split{display:none}
+@media (min-width:980px){
+  .ws-split{display:block;grid-column:2;grid-row:1 / span 2;align-self:stretch;position:relative;cursor:col-resize;touch-action:none;border-radius:7px;outline:none}
+  .ws-split span{position:sticky;top:calc(50vh - 28px);display:block;margin:0 auto;width:6px;height:56px;border-radius:3px;background:var(--line);transition:background .15s,height .15s}
+  .ws-split:hover span,.ws-split:focus-visible span,.ws-split.drag span{background:var(--accent);height:80px}
+  .ws-split:focus-visible{box-shadow:0 0 0 2px var(--accent) inset}
+  body.ws-dragging{cursor:col-resize;user-select:none}
+  body.ws-dragging #score,body.ws-dragging iframe{pointer-events:none}
+}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);min-width:0}
 
 .score-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -308,7 +317,7 @@ select.btn{padding-right:10px}
 #score svg .dim-hand{opacity:.3}
 #score svg .abcjs-chord{cursor:pointer}
 .chords-panel{padding:12px 14px 14px;display:grid;gap:12px}
-@media (min-width:980px){.chords-panel{grid-column:1}.lesson-panel{grid-column:2;grid-row:1 / span 2}}
+@media (min-width:980px){.chords-panel{grid-column:1}.lesson-panel{grid-column:3;grid-row:1 / span 2}}
 .cpn-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .cpn-head h3{margin:0;font-size:1rem}
 .cpn-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.85rem;color:var(--muted)}
@@ -683,6 +692,7 @@ select.btn{padding-right:10px}
       </div>
     </section>
 
+    <div class="ws-split" id="wsSplit" role="separator" aria-orientation="vertical" aria-label="Drag to resize the score and the lesson" title="Drag to resize · double-click to reset" tabindex="0"><span></span></div>
     <aside class="panel lesson-panel" aria-label="Lesson">
       <div class="lesson">
         <div class="lesson-top">
@@ -774,7 +784,7 @@ select.btn{padding-right:10px}
 
 </div>
 <script src="abcjs-basic-min.js"></script>
-<script src="app.js?v=0c057beabb"></script>
+<script src="app.js?v=e791c526d5"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

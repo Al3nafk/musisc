@@ -3467,7 +3467,41 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 // your instrument: build the picker and set up the page for it
 /* ---------- sidebar and "What's new" ----------
    The changelog: add an entry here with every update (newest first). Tags: new, improved, fixed. */
+
+/* ---------- resizable score and lesson ----------
+   On wide screens a handle between the two panels can be dragged (or moved with the arrow keys) to give
+   either one more room; double-click resets it. The split is remembered. */
+(function wireSplit(){
+  const sp=$('#wsSplit'), ws=document.querySelector('.workspace'); if(!sp||!ws) return;
+  let ratio=null; try{ const v=parseFloat(localStorage.getItem('smc.split')); if(v>0&&v<1) ratio=v; }catch(e){}
+  const MINL=320, MINR=300;
+  const clamp=r=>{ const w=ws.clientWidth-16; if(w<=MINL+MINR) return null; return Math.min((w-MINR)/w,Math.max(MINL/w,r)); };
+  const apply=()=>{ if(ratio==null){ ws.style.removeProperty('--lw'); return; } const r=clamp(ratio); if(r==null) return; ws.style.setProperty('--lw',(r*100).toFixed(2)+'%'); };
+  const save=()=>{ try{ ratio==null?localStorage.removeItem('smc.split'):localStorage.setItem('smc.split',ratio.toFixed(4)); }catch(e){} };
+  const relayout=()=>dispatchEvent(new Event('resize'));
+  apply();
+  sp.onpointerdown=e=>{
+    if(e.button!==0) return; e.preventDefault(); sp.setPointerCapture(e.pointerId);
+    sp.classList.add('drag'); document.body.classList.add('ws-dragging');
+    const box=ws.getBoundingClientRect(), w=ws.clientWidth-16;
+    const move=ev=>{ ratio=clamp((ev.clientX-box.left-7)/w); apply(); };
+    const up=()=>{ sp.removeEventListener('pointermove',move); sp.removeEventListener('pointerup',up); sp.removeEventListener('pointercancel',up);
+      sp.classList.remove('drag'); document.body.classList.remove('ws-dragging'); save(); relayout(); };
+    sp.addEventListener('pointermove',move); sp.addEventListener('pointerup',up); sp.addEventListener('pointercancel',up);
+  };
+  sp.ondblclick=()=>{ ratio=null; apply(); save(); relayout(); };
+  sp.onkeydown=e=>{
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'&&e.key!=='Home') return; e.preventDefault();
+    if(e.key==='Home') ratio=null;
+    else { const cur=ratio??(document.querySelector('.score-panel,.workspace > section')?.offsetWidth||ws.clientWidth*.6)/(ws.clientWidth-16); ratio=clamp(cur+(e.key==='ArrowRight'?.03:-.03)); }
+    apply(); save(); clearTimeout(sp._t); sp._t=setTimeout(relayout,250);
+  };
+  addEventListener('resize',()=>{ if(ratio!=null) apply(); });
+})();
 const CHANGELOG=[
+  {date:'2026-12-01',items:[
+    ['new','Resize the score and the lesson: drag the handle between them to give either one more room (double-click it to reset). Musisc remembers your choice.'],
+  ]},
   {date:'2026-11-29',items:[
     ['new','Paste a YouTube link in the search bar: the video opens in Musisc with slow-down (50%, 75%) and an A-B loop to practise a hard bit, and Musisc searches for the sheet music for the song, with links to tab and score sites.'],
     ['new','Electric guitar tones: Clean, Overdrive and Distortion, picked under Your instrument in the menu.'],
