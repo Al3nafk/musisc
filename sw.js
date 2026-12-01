@@ -1,4 +1,4 @@
-// Musisc service worker: network first, cached copy when offline.
+// Muxics service worker: network first, cached copy when offline.
 // The offline reader (library/omr/, ~195 MB) lives in its own "musisc-omr-<version>" cache, filled by the
 // page when the user agrees to download it; those files are served cache-first and never copied here.
 const CACHE = 'musisc-v4';

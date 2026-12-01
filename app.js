@@ -54,8 +54,8 @@ d2 G A B c | d2 G2 G2 | e2 c d e f | g2 G2 G2 |
 c2 d c B A | B2 c B A G | A2 B A G F | G6 |]`
 };
 
-/* One sample piece per instrument, written at concert pitch (Musisc shows them at each instrument's
-   written pitch). Traditional and public-domain tunes, plus two short exercises written for Musisc.
+/* One sample piece per instrument, written at concert pitch (Muxics shows them at each instrument's
+   written pitch). Traditional and public-domain tunes, plus two short exercises written for Muxics.
    Most carry chord symbols, so they also work as lead sheets. */
 Object.assign(SAMPLES,{
 canon:`X:1
@@ -88,7 +88,7 @@ K:Em
 "Em"E, F, G, A, B, G, B,2 | "B7"^A, F, ^A,2 "Am"=A, F, A,2 | "Em"E, F, G, A, B, G, B, E | "B7"D B, G, B, "Em"E4 |]`,
 bluesbass:`X:1
 T:Walking Blues in A (bass line)
-C:Exercise written for Musisc
+C:Exercise written for Muxics
 M:4/4
 L:1/4
 Q:1/4=100
@@ -355,7 +355,7 @@ function tone(midi, when, dur, dest, vel=.6, pedal=false, tb){
 function hear(midis, dur=.7, pedal=false){ audio(); midis.forEach(m=>tone(m,ctx.currentTime+.02,dur,undefined,.6,pedal)); }
 
 /* ---------- your instrument ----------
-   Musisc can coach any band instrument, not only piano. Picking one changes:
+   Muxics can coach any band instrument, not only piano. Picking one changes:
    - the sound of the demo and of "Hear it" (synthesised; the piano keeps its recorded samples),
    - the part you learn: piano and keyboard play everything; melody instruments take the tune (the top
      line) and the bass guitar takes the bass line, moved by octaves into the instrument's range, while
@@ -615,7 +615,7 @@ function applyInstUI(){
   lbl.innerHTML=piano?'<i class="sw r"></i>Right hand <i class="sw l"></i>Left hand · notes fall onto the key to press':esc(INST.name)+' guide: where to play the current note';
   const pc=$('#practice'); if(pc) pc.closest('label').hidden=!piano;
   const eg=$('#egToneLbl'); if(eg){ eg.hidden=INST.sound!=='eguitar'; $('#egToneSel').value=egTone; }
-  $('#micBtn').title=`Play on your own ${piano?'piano':instNoun()}: Musisc listens and guides you`;
+  $('#micBtn').title=`Play on your own ${piano?'piano':instNoun()}: Muxics listens and guides you`;
   $('#pedalLbl').hidden=!(INST.sound==='piano');
   updateHandsUI();
   if(typeof setPiano==='function') setPiano(pianoOpen);
@@ -727,7 +727,7 @@ function renderInstLesson(ev){
   if(beats>=1) count+=` Count "${Array.from({length:Math.max(1,Math.round(beats))},(_,i)=>i+1).join(', ')}" while it sounds.`;
   steps.push(['Count it',count]);
   techSteps(e).forEach(t=>steps.push(t));
-  steps.push(['Play it',`Press "Hear it", then ${INST.id==='voice'?'sing':'play'} it and press Next. Or press "Practice with mic" and Musisc will listen to your ${noun}.`]);
+  steps.push(['Play it',`Press "Hear it", then ${INST.id==='voice'?'sing':'play'} it and press Next. Or press "Practice with mic" and Muxics will listen to your ${noun}.`]);
   if(isBeginner()){
     steps[0]=['Name the note',read.split(' The '+(n.acc==='sharp'?'sharp':'flat'))[0]+' '+bLandmark(n,clef,s)];
     steps.unshift(['What you see',bStaffIntro(clef)]);
@@ -740,7 +740,7 @@ function renderInstLesson(ev){
 }
 
 /* ---------- Beginner mode ----------
-   One switch makes Musisc friendlier for someone new to music: advanced controls are hidden (pedal, BPM
+   One switch makes Muxics friendlier for someone new to music: advanced controls are hidden (pedal, BPM
    box, transpose, capo, the notation tab, the More menu), the speed drops to 75%, chords are simplified,
    and the lesson explains the theory step by step in plain words with a "Music words" glossary. */
 let beginner=(()=>{ try{ return localStorage.getItem('smc.beginner')==='on'; }catch(e){ return false; } })();
@@ -1136,7 +1136,7 @@ function chordExplain(t){
     <div class="ct-feel">${feel[0].toUpperCase()+feel.slice(1)}.</div>${bass}
     <div class="ct-role">${role}</div>
     ${isBeginner()?`<div class="ct-feel">A chord is three or more notes played together. Play ${notes.slice(0,3).join(', ')} at the same time${notes.length>3?', plus '+notes.slice(3).join(', '):''}: on the piano that is every other white key up from ${notes[0]} (counting black keys where there is a sharp or flat).</div>`:''}
-    <div class="ct-src">${leadSheet?'Written in this lead sheet.':'Suggested by Musisc from the notes, so treat it as a guide.'}</div>`;
+    <div class="ct-src">${leadSheet?'Written in this lead sheet.':'Suggested by Muxics from the notes, so treat it as a guide.'}</div>`;
 }
 let chordTipT=0;
 function showChordTip(el){
@@ -2165,7 +2165,7 @@ async function finishAbc(text){
 }
 function readMode(){ return (sampleFn&&imgLimits)?'claude':(OMR_HERE?'local':null); }
 function pageLimit(){ return readMode()==='local'?10:Math.min((imgLimits&&imgLimits.maxCount)||4, 6); }
-function noReader(){ setStatus(OFFLINE?'Reading photos and PDFs needs the online Musisc. Open it, read the music there, then make a new offline copy.':'Reading photos and PDFs needs the app opened on claude.ai.','err'); }
+function noReader(){ setStatus(OFFLINE?'Reading photos and PDFs needs the online Muxics. Open it, read the music there, then make a new offline copy.':'Reading photos and PDFs needs the app opened on claude.ai.','err'); }
 // blobs: page images in order; total: how many pages there were before the limit
 async function readPages(blobs, name, total=blobs.length, extra=''){
   const mode=readMode(); if(!mode) return noReader();
@@ -2374,8 +2374,8 @@ async function openMic(id){
 function micErrorText(e, what){
   const n=e&&e.name;
   if(n==='NotAllowedError'||n==='SecurityError') return sampleFn
-    ?'The microphone is not available inside claude.ai. Open the <a href="https://al3nafk.github.io/musisc/" target="_blank" rel="noopener">GitHub version of Musisc</a> to use '+what+'.'
-    :'Musisc needs permission to use the microphone. Click the icon next to the address bar and allow the microphone, then try again. On Windows, also check Settings › Privacy &amp; security › Microphone and turn on "Let apps access your microphone" and "Let desktop apps access your microphone". On a Mac: System Settings › Privacy &amp; Security › Microphone.';
+    ?'The microphone is not available inside claude.ai. Open the <a href="https://al3nafk.github.io/musisc/" target="_blank" rel="noopener">GitHub version of Muxics</a> to use '+what+'.'
+    :'Muxics needs permission to use the microphone. Click the icon next to the address bar and allow the microphone, then try again. On Windows, also check Settings › Privacy &amp; security › Microphone and turn on "Let apps access your microphone" and "Let desktop apps access your microphone". On a Mac: System Settings › Privacy &amp; Security › Microphone.';
   if(n==='NotReadableError'||n==='AbortError') return 'Your microphone could not be opened. It may be in use by another app (Zoom, Teams, Discord), or switched off by a laptop mic key or a Windows privacy setting. Close the other app and try again.';
   if(n==='NotFoundError'||n==='OverconstrainedError') return 'No microphone was found. Check that your laptop mic is switched on in its sound settings, or plug one in.';
   return 'The microphone could not start ('+esc(n||'unknown error')+'). Try reloading the page.';
@@ -2538,7 +2538,7 @@ function micWatch(){
     w.done=true;
     if(w.max<0.0006){
       const track=MIC.stream&&MIC.stream.getAudioTracks()[0], name=track&&track.label?'"'+esc(track.label)+'"':'your microphone';
-      micSay('Musisc is not hearing anything from '+name+'. Choose another mic in the Mic list above, check it is not muted (some laptops have a mic key), and on Windows check Settings › System › Sound › Input. Then play again.','bad');
+      micSay('Muxics is not hearing anything from '+name+'. Choose another mic in the Mic list above, check it is not muted (some laptops have a mic key), and on Windows check Settings › System › Sound › Input. Then play again.','bad');
       if($('#micDevLbl')) $('#micDevLbl').hidden=false;
     }
   }
@@ -2700,7 +2700,7 @@ async function micStart(from=cur){
   $('#lessonMode').textContent=MIC.mode==='tempo'?'Play along with the mic':'Practice with the mic';
   micStats();
   // a short quiet moment to learn the room's noise
-  micSay('Listening… stay quiet for a second while Musisc measures the room.');
+  micSay('Listening… stay quiet for a second while Muxics measures the room.');
   const first=nextNoteIdx(from); if(first<0){ micStop(); return; }
   MIC.noiseSpec=null;
   MIC.calib={until:ctx.currentTime+0.9, rms:[], spec:new Float32Array(MIC.an.frequencyBinCount), n:0, done:()=>{
@@ -2784,7 +2784,7 @@ $('#applyBtn').onclick=()=>{
 };
 
 /* ---------- online search: four free, legal libraries ----------
-   Mutopia Project piano scores (public domain / Creative Commons MIDI, mirrored on the Musisc site),
+   Mutopia Project piano scores (public domain / Creative Commons MIDI, mirrored on the Muxics site),
    OpenScore Lieder songs for voice and piano (CC0, converted to .mxl with MuseScore, mirrored too),
    Wikimedia Commons MIDI files (searched live), and The Session folk tunes (ABC, searched live). */
 const TS='https://thesession.org', WM='https://commons.wikimedia.org/w/api.php';
@@ -2893,7 +2893,7 @@ async function searchSource(id, q, page, gen){
 }
 /* ---------- YouTube play-along ----------
    Paste a YouTube link in the search bar: the video opens here with speed and A-B loop controls for
-   practising along, Musisc looks up its title, searches the free libraries for it, and links to tab and
+   practising along, Muxics looks up its title, searches the free libraries for it, and links to tab and
    sheet-music sites. (A browser cannot reach a YouTube video's sound, so it cannot be turned into notes;
    a screenshot or photo of a tab or score can, with Upload or Photo.) */
 function ytLink(q){
@@ -2976,12 +2976,12 @@ async function ytOpen(q){
   $('#ytLinks').innerHTML=ytLinks(song);
   const tune=song.includes(' - ')?song.split(' - ').slice(1).join(' - ').trim():song; // "Artist - Song": search the song name
   if(tune){ $('#findIn').value=tune; findFoot(); findClearShow(); await searchOnline(tune);
-    if(YT.id===id&&!document.querySelector('#findResults .hit')) setStatus('No free sheet music for "'+esc(tune)+'" in the libraries (most popular songs are still under copyright). Try the tab and sheet-music links under the video, then upload a screenshot of the tab or score and Musisc will read it.'); }
+    if(YT.id===id&&!document.querySelector('#findResults .hit')) setStatus('No free sheet music for "'+esc(tune)+'" in the libraries (most popular songs are still under copyright). Try the tab and sheet-music links under the video, then upload a screenshot of the tab or score and Muxics will read it.'); }
   else setStatus('Video opened. Type the song name in the search bar to look for its sheet music or tab.');
 }
 /* ---------- Capture sheet music from a video ----------
    Many YouTube covers show the score on screen. With the viewer's permission (the browser's "share this
-   tab"), Musisc watches the video player, saves a picture each time the sheet changes (or when you press
+   tab"), Muxics watches the video player, saves a picture each time the sheet changes (or when you press
    Capture now), then reads the saved pages with the photo reader as one piece. Works in desktop Chrome
    and Edge; phones cannot share a tab. */
 const CAP={on:false,stream:null,video:null,timer:0,pages:[],last:null,prev:null,auto:true,wrongSurface:false};
@@ -3010,26 +3010,26 @@ const capDiff=(p,q)=>{ if(!p||!q) return 1; let ink=0, ch=0;
   for(let i=0;i<p.a.length;i++){ const dp=p.mean-p.a[i]>40, dq=q.mean-q.a[i]>40; if(!dp&&!dq) continue; ink++; if(Math.abs(p.a[i]-q.a[i])>40) ch++; }
   return ink?ch/ink:0; };
 function capKeep(rc,sig){
-  if(CAP.pages.length>=CAP_MAX){ capUi(`Saved the most pages Musisc can read at once (${CAP_MAX}). Press Read now.`); return; }
+  if(CAP.pages.length>=CAP_MAX){ capUi(`Saved the most pages Muxics can read at once (${CAP_MAX}). Press Read now.`); return; }
   const c=document.createElement('canvas'); c.width=Math.round(rc.w); c.height=Math.round(rc.h);
   c.getContext('2d').drawImage(CAP.video, rc.x, rc.y, rc.w, rc.h, 0, 0, c.width, c.height);
   CAP.pages.push({canvas:c, url:c.toDataURL('image/jpeg',.6)}); CAP.last=sig; capUi();
 }
 function capTick(){
   if(!CAP.on) return;
-  const rc=capRect(); if(!rc){ capUi('Scroll so the video is on screen: Musisc can only see what is visible.'); return; }
+  const rc=capRect(); if(!rc){ capUi('Scroll so the video is on screen: Muxics can only see what is visible.'); return; }
   const sig=capSignature(rc), stable=capDiff(sig,CAP.prev)<.12; CAP.prev=sig;
   if(!CAP.auto||!stable||sig.sd<10) return;         // wait for a still, non-blank picture
   if(capDiff(sig,CAP.last)>.22) capKeep(rc,sig);      // much of the ink changed (staff lines stay put): a new page
 }
 async function capStart(){
-  if(!capSupported()){ capUi('This browser cannot share a tab. On a computer, open Musisc in Chrome or Edge (al3nafk.github.io/musisc), or take screenshots of the sheet in the video and use Upload.','err'); return; }
+  if(!capSupported()){ capUi('This browser cannot share a tab. On a computer, open Muxics in Chrome or Edge (al3nafk.github.io/musisc), or take screenshots of the sheet in the video and use Upload.','err'); return; }
   try{
     CAP.stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:5},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude'});
   }catch(e){
     capUi(e&&e.name==='NotAllowedError'&&/policy|permission/i.test(e.message||'')&&sampleFn
-      ?'Tab sharing is blocked inside claude.ai. Open Musisc from al3nafk.github.io/musisc in Chrome or Edge to capture from a video.'
-      :'Tab sharing was cancelled. Press Capture again and choose this tab ("This tab" or the Musisc tab) to let Musisc see the video.', 'err');
+      ?'Tab sharing is blocked inside claude.ai. Open Muxics from al3nafk.github.io/musisc in Chrome or Edge to capture from a video.'
+      :'Tab sharing was cancelled. Press Capture again and choose this tab ("This tab" or the Muxics tab) to let Muxics see the video.', 'err');
     return;
   }
   const tr=CAP.stream.getVideoTracks()[0], st=tr.getSettings?tr.getSettings():{};
@@ -3076,7 +3076,7 @@ function capUi(msg,kind){
   const read=n?`<button type="button" class="btn mini primary" data-cap="read">Read ${n} page${n>1?'s':''}</button><button type="button" class="btn mini" data-cap="clear">Clear</button>`:'';
   const help=msg?`<p class="small cap-msg${kind==='err'?' err':''}">${esc(msg)}</p>`
     :CAP.on?'<p class="small">Let the video play. Each new page of the sheet is saved below; remove any you do not want, then press Read.</p>'
-    :n?'':'<p class="small">For videos that show the sheet music on screen: share this tab when asked, play the video, and Musisc saves each page of the sheet, then reads them. Works in Chrome or Edge on a computer.</p>';
+    :n?'':'<p class="small">For videos that show the sheet music on screen: share this tab when asked, play the video, and Muxics saves each page of the sheet, then reads them. Works in Chrome or Edge on a computer.</p>';
   box.innerHTML=`<div class="cap-row">${head}${read}</div>${help}`+(n?`<div class="cap-pages">${CAP.pages.map((p,i)=>`<figure><img src="${p.url}" alt="Saved page ${i+1}"><figcaption>${i+1}</figcaption><button type="button" data-cap="del" data-i="${i}" aria-label="Remove page ${i+1}">×</button></figure>`).join('')}</div>`:'');
   const au=$('#capAuto'); if(au) au.onchange=e=>{ CAP.auto=e.target.checked; };
 }
@@ -3100,7 +3100,7 @@ async function searchOnline(q){
   if(gen!==findGen) return;
   const found=totals.filter(n=>n>0).reduce((a,b)=>a+b,0);
   if(found) setStatus(`${found.toLocaleString()} result${found==1?'':'s'} for "${esc(q)}". Pick one to open it.`);
-  else if(totals.every(n=>n<0)) setStatus('Could not reach the online libraries. Check your internet connection'+(sampleFn?', or open Musisc from its GitHub link (al3nafk.github.io/musisc), where search always works':'')+'.','err');
+  else if(totals.every(n=>n<0)) setStatus('Could not reach the online libraries. Check your internet connection'+(sampleFn?', or open Muxics from its GitHub link (al3nafk.github.io/musisc), where search always works':'')+'.','err');
   else setStatus(`No sheet music found for "${esc(q)}". Try a shorter name, the composer, or a different spelling.`);
 }
 async function openOnline(id, key, btn){
@@ -3212,7 +3212,7 @@ function askToDownload(size){
 }
 async function ensureOmr(ask=true){
   let miss;
-  try{ miss=await omrMissing(); }catch(e){ setStatus('The offline reader could not be found. Connect to the internet and reload Musisc once.','err'); return false; }
+  try{ miss=await omrMissing(); }catch(e){ setStatus('The offline reader could not be found. Connect to the internet and reload Muxics once.','err'); return false; }
   if(!miss.length) return true;
   if(!navigator.onLine){ setStatus('Reading photos offline needs a one-time download first. Connect to the internet once and open a photo, or press "Offline reading" above.','err'); return false; }
   if(ask&&!(await askToDownload(miss.reduce((a,f)=>a+f.size,0)))) return false;
@@ -3532,9 +3532,9 @@ async function exportOffline(){
   try{
     const [lib,app,piano]=await Promise.all(['abcjs-basic-min.js','app.js','piano.json'].map(f=>fetch(f,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw new Error(f); return r.text(); })));
     const css=$('#smc-css').textContent, safe=t=>t.replace(/<\/script/gi,'<\\/script');
-    const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Musisc (offline)</title><style>'+css+'</style></head><body>'
+    const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Muxics (offline)</title><style>'+css+'</style></head><body>'
       +APP_HTML+'<script>'+safe(lib)+'</'+'script><script>window.SMC_OFFLINE='+safe(JSON.stringify(songs()))+';window.SMC_PIANO='+piano+';</'+'script><script>'+safe(app)+'</'+'script></body></html>';
-    const name='Musisc (offline).html';
+    const name='Muxics (offline).html';
     if(downloadsCap) await downloadsCap.save({filename:name,data:new Blob([html],{type:'text/html'})});
     else { const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([html],{type:'text/html'})); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
     const n=songs().length;
@@ -3611,13 +3611,14 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 })();
 const CHANGELOG=[
   {date:'2026-12-01',items:[
+    ['new','Musisc is now called Muxics. Your songs, settings and links all stay the same.'],
     ['improved','A calmer look: blue only marks the main action and where you are, softer hand colours on the keys and falling notes (amber stays the note you are on), sentence-case labels, even spacing, and the demo credit as one quiet line instead of a floating badge.'],
-    ['new','Capture sheet from video: for YouTube videos that show the sheet music, share the tab when asked and play the video. Musisc saves each page of the sheet as it changes, then reads them all into one score (Chrome or Edge on a computer).'],
+    ['new','Capture sheet from video: for YouTube videos that show the sheet music, share the tab when asked and play the video. Muxics saves each page of the sheet as it changes, then reads them all into one score (Chrome or Edge on a computer).'],
     ['fixed','No more big empty gap between the score and Chords in this song when the lesson is long.'],
-    ['new','Resize the score and the lesson: drag the handle between them to give either one more room (double-click it to reset). Musisc remembers your choice.'],
+    ['new','Resize the score and the lesson: drag the handle between them to give either one more room (double-click it to reset). Muxics remembers your choice.'],
   ]},
   {date:'2026-11-29',items:[
-    ['new','Paste a YouTube link in the search bar: the video opens in Musisc with slow-down (50%, 75%) and an A-B loop to practise a hard bit, and Musisc searches for the sheet music for the song, with links to tab and score sites.'],
+    ['new','Paste a YouTube link in the search bar: the video opens in Muxics with slow-down (50%, 75%) and an A-B loop to practise a hard bit, and Muxics searches for the sheet music for the song, with links to tab and score sites.'],
     ['new','Electric guitar tones: Clean, Overdrive and Distortion, picked under Your instrument in the menu.'],
     ['improved','Reading guitar music: slides, hammer-ons, pull-offs, let ring, palm mutes, bends, vibrato, harmonics and more are now kept from the photo, and the lesson explains how to play each one.'],
     ['improved','The strumming demo now loops until you press Pause.'],
@@ -3635,7 +3636,7 @@ const CHANGELOG=[
   {date:'2026-11-24',items:[
     ['new','A sidebar: jump to Learn, Find music, Your songs, or Chords and strumming; your instrument and the tuner sit at the bottom. On phones it opens from the ☰ button.'],
     ['new','What\'s new: this list of every update.'],
-    ['new','Credits: a button in the sidebar lists everyone whose work Musisc uses, from the piano sound and sheet-music libraries to the offline reader and fonts.'],
+    ['new','Credits: a button in the sidebar lists everyone whose work Muxics uses, from the piano sound and sheet-music libraries to the offline reader and fonts.'],
     ['improved','A cleaner, simpler top of the page: one search bar and one row of buttons, with the offline options under More.'],
     ['fixed','The instrument menu could be empty on the web version after an update. Each release now loads its own matching script.'],
     ['improved','Click the empty part of the bottom bar to show or hide the piano.'],
@@ -3665,8 +3666,8 @@ const CHANGELOG=[
     ['new','Demo watermark in the corner.'],
   ]},
   {date:'2026-11-21',items:[
-    ['launch','First launch of the Musisc demo. Bring a score and learn it note by note, hear the whole song, and follow along on the piano. The demo launched with:',[
-      'Practice with mic: Musisc listens while you play and guides you, in "wait for me" or "play along" mode',
+    ['launch','First launch of the Muxics demo. Bring a score and learn it note by note, hear the whole song, and follow along on the piano. The demo launched with:',[
+      'Practice with mic: Muxics listens while you play and guides you, in "wait for me" or "play along" mode',
       'Your choice of microphone, including built-in, phone and iPad mics',
       'Several files uploaded at once',
       'Photos and PDFs read offline, right on your device',

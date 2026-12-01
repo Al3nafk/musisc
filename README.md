@@ -1,4 +1,4 @@
-# Musisc
+# Muxics
 
 Learn sheet music note by note: a staff diagram and plain-language lesson for each note, falling notes onto an on-screen piano, a practice mode, and a demo of the whole song.
 
