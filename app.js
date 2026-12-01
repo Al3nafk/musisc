@@ -2274,7 +2274,7 @@ function measureKeys(){
 }
 addEventListener('resize',()=>requestAnimationFrame(measureKeys));
 function rr(x,y,w,h,r){ r=Math.min(r,w/2,h/2); rctx.beginPath(); rctx.moveTo(x+r,y); rctx.arcTo(x+w,y,x+w,y+h,r); rctx.arcTo(x+w,y+h,x,y+h,r); rctx.arcTo(x,y+h,x,y,r); rctx.arcTo(x,y,x+w,y,r); rctx.closePath(); }
-const COL={R:{w:'#38D6F5',b:'#1A8FE0'},L:{w:'#5BE07A',b:'#1FB33F'}};
+const COL={R:{w:'#7FB6E6',b:'#4A86C2'},L:{w:'#86C99A',b:'#4E9A67'}};
 function drawRoll(){
   if(!rollOn||!rollW) return;
   const W=rollW,H=rollH, msBeat=msPerMeasure/meter.num, ppm=74/msBeat, head=rollHead;
@@ -2295,11 +2295,11 @@ function drawRoll(){
     const active=head>=n.start&&head<n.start+n.dur, c=COL[n.hand][g.black?'b':'w'];
     const x=g.x+(g.black?1:2), w=g.w-(g.black?2:4);
     rctx.save();
-    if(active){ rctx.shadowColor=c; rctx.shadowBlur=14; }
     rctx.globalAlpha=active?1:(n.start+n.dur<head?.35:.92);
     rctx.fillStyle=c;
     const top=Math.max(-4,yt), bot=Math.min(yb,H+4);
     rr(x,top,w,Math.max(5,bot-top),4); rctx.fill();
+    if(active){ rctx.strokeStyle='rgba(255,255,255,.85)'; rctx.lineWidth=1.5; rctx.stroke(); }
     rctx.restore();
   }
   const grd=rctx.createLinearGradient(0,H-14,0,H); grd.addColorStop(0,'rgba(255,255,255,0)'); grd.addColorStop(1,'rgba(255,255,255,.16)');
@@ -3611,6 +3611,7 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 })();
 const CHANGELOG=[
   {date:'2026-12-01',items:[
+    ['improved','A calmer look: blue only marks the main action and where you are, softer hand colours on the keys and falling notes (amber stays the note you are on), sentence-case labels, even spacing, and the demo credit as one quiet line instead of a floating badge.'],
     ['new','Capture sheet from video: for YouTube videos that show the sheet music, share the tab when asked and play the video. Musisc saves each page of the sheet as it changes, then reads them all into one score (Chrome or Edge on a computer).'],
     ['fixed','No more big empty gap between the score and Chords in this song when the lesson is long.'],
     ['new','Resize the score and the lesson: drag the handle between them to give either one more room (double-click it to reset). Musisc remembers your choice.'],
