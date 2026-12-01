@@ -2167,13 +2167,13 @@ function readMode(){ return (sampleFn&&imgLimits)?'claude':(OMR_HERE?'local':nul
 function pageLimit(){ return readMode()==='local'?10:Math.min((imgLimits&&imgLimits.maxCount)||4, 6); }
 function noReader(){ setStatus(OFFLINE?'Reading photos and PDFs needs the online Musisc. Open it, read the music there, then make a new offline copy.':'Reading photos and PDFs needs the app opened on claude.ai.','err'); }
 // blobs: page images in order; total: how many pages there were before the limit
-async function readPages(blobs, name, total=blobs.length){
+async function readPages(blobs, name, total=blobs.length, extra=''){
   const mode=readMode(); if(!mode) return noReader();
   $('#orig').innerHTML=blobs.map((b,i)=>`<img alt="Page ${i+1} of your sheet music" src="${URL.createObjectURL(b)}" style="margin-bottom:12px">`).join('');
   $('#tab-orig').hidden=false;
   if(mode==='local') return offlineRead(blobs, name);
   const note=total>blobs.length?` Only the first ${blobs.length} of ${total} pages are read.`:'';
-  const prompt=(blobs.length>1?`The ${blobs.length} images are consecutive pages of one piece, in order. Transcribe them as one continuous tune.\n`:'')+PROMPT;
+  const prompt=extra+(blobs.length>1&&!extra?`The ${blobs.length} images are consecutive pages of one piece, in order. Transcribe them as one continuous tune.\n`:'')+PROMPT;
   const text=await askClaude(prompt,{images:blobs},(blobs.length>1?`Reading ${blobs.length} pages… this can take a minute or two.`:'Reading your sheet music… this can take up to a minute.')+note);
   finishAbc(text);
 }
@@ -2918,7 +2918,7 @@ function ytSongName(t){
     .replace(/\s*[(\[][^)\]]*(official|video|audio|lyric|live|remaster|hd|4k|mv|visuali[sz]er)[^)\]]*[)\]]/ig,'')
     .replace(/\s*[|｜].*$/,'').replace(/\s+(official\s+)?(music\s+)?video$/i,'').replace(/\s{2,}/g,' ').trim();
 }
-function ytClose(){ clearInterval(YT.poll); YT.frame=null; YT.id=null; const b=$('#ytBox'); if(b){ b.hidden=true; b.innerHTML=''; } }
+function ytClose(){ if(typeof capClear==='function') capClear(); clearInterval(YT.poll); YT.frame=null; YT.id=null; const b=$('#ytBox'); if(b){ b.hidden=true; b.innerHTML=''; } }
 function ytLinks(title){
   const q=encodeURIComponent(title||''), fret=INST.view==='fret';
   const L=[
@@ -2948,10 +2948,11 @@ async function ytOpen(q){
     <span class="small" id="ytLoopTxt"></span>
     <span class="small" style="margin-left:auto">At <b id="ytTime">0:00</b></span>
   </div>
-  <p class="small">Play along with the video: slow it down and repeat a hard bit. Musisc cannot turn a video's sound into notes, but it can read the sheet music or tab: pick one below, or upload a screenshot or photo of it. <a href="${url}" target="_blank" rel="noopener">Open on YouTube ↗</a> if the video does not show here.</p>
+  <p class="small">Play along with the video: slow it down and repeat a hard bit. If the video shows the sheet music, press Capture sheet from video below. Otherwise find the sheet or tab with the links, or upload a screenshot or photo of it. <a href="${url}" target="_blank" rel="noopener">Open on YouTube ↗</a> if the video does not show here.</p>
+  <div class="yt-cap" id="ytCap"></div>
   <div class="yt-links" id="ytLinks">${ytLinks('')}</div>`;
   YT.frame=$('#ytFrame');
-  YT.frame.onload=ytListen;
+  YT.frame.onload=ytListen; wireCap();
   YT.poll=setInterval(ytListen,1500);
   $('#ytCloseBtn').onclick=()=>{ ytClose(); findClearShow(); };
   box.querySelector('.yt-ctl').onclick=e=>{
@@ -2977,6 +2978,116 @@ async function ytOpen(q){
   if(tune){ $('#findIn').value=tune; findFoot(); findClearShow(); await searchOnline(tune);
     if(YT.id===id&&!document.querySelector('#findResults .hit')) setStatus('No free sheet music for "'+esc(tune)+'" in the libraries (most popular songs are still under copyright). Try the tab and sheet-music links under the video, then upload a screenshot of the tab or score and Musisc will read it.'); }
   else setStatus('Video opened. Type the song name in the search bar to look for its sheet music or tab.');
+}
+/* ---------- Capture sheet music from a video ----------
+   Many YouTube covers show the score on screen. With the viewer's permission (the browser's "share this
+   tab"), Musisc watches the video player, saves a picture each time the sheet changes (or when you press
+   Capture now), then reads the saved pages with the photo reader as one piece. Works in desktop Chrome
+   and Edge; phones cannot share a tab. */
+const CAP={on:false,stream:null,video:null,timer:0,pages:[],last:null,prev:null,auto:true,wrongSurface:false};
+const CAP_MAX=24;
+const VIDEO_NOTE='These images are frames captured, in order, from a video that shows sheet music. Together they are one piece. Frames can overlap: when a frame repeats bars from the frame before (or shows the same page again), write those bars only once. Ignore everything that is not the sheet music (the piano keyboard, hands, logos, titles, video controls) and skip frames with no music. Coloured or highlighted notes are only playback markers. An image may hold several frames stacked top to bottom: read them top to bottom.\n';
+function capSupported(){ return !!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia); }
+function capRect(){ // the video player's area inside the captured tab picture
+  const v=CAP.video; if(!v||!v.videoWidth||!YT.frame) return null;
+  if(CAP.wrongSurface) return {x:0,y:0,w:v.videoWidth,h:v.videoHeight};
+  const r=YT.frame.getBoundingClientRect(); if(r.bottom<20||r.top>innerHeight-20||r.width<50) return null;
+  const sx=v.videoWidth/innerWidth, sy=v.videoHeight/innerHeight;
+  const x=Math.max(0,r.left*sx), y=Math.max(0,r.top*sy);
+  return {x, y, w:Math.min(v.videoWidth-x,r.width*sx), h:Math.min(v.videoHeight-y,r.height*sy)};
+}
+function capSignature(rc){ // a tiny greyscale picture of the middle of the player (skips the title and controls)
+  const W=128,H=56, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(CAP.video, rc.x, rc.y+rc.h*.14, rc.w, rc.h*.66, 0, 0, W, H);
+  const d=g.getImageData(0,0,W,H).data, a=new Float32Array(W*H); let sum=0;
+  for(let i=0;i<a.length;i++){ a[i]=Math.max(d[i*4],d[i*4+1],d[i*4+2]); sum+=a[i]; } // brightest channel: coloured cursors and highlights do not count as ink
+  if(sum/a.length<128){ sum=0; for(let i=0;i<a.length;i++){ a[i]=255-a[i]; sum+=a[i]; } } // light notes on a dark sheet
+  const mean=sum/a.length; let v=0; for(const x of a) v+=(x-mean)*(x-mean);
+  return {a, mean, sd:Math.sqrt(v/a.length)};
+}
+// how much of the picture's ink (notes, lines) changed: about 0 for the same page, near 1 for a new one
+const capDiff=(p,q)=>{ if(!p||!q) return 1; let ink=0, ch=0;
+  for(let i=0;i<p.a.length;i++){ const dp=p.mean-p.a[i]>40, dq=q.mean-q.a[i]>40; if(!dp&&!dq) continue; ink++; if(Math.abs(p.a[i]-q.a[i])>40) ch++; }
+  return ink?ch/ink:0; };
+function capKeep(rc,sig){
+  if(CAP.pages.length>=CAP_MAX){ capUi(`Saved the most pages Musisc can read at once (${CAP_MAX}). Press Read now.`); return; }
+  const c=document.createElement('canvas'); c.width=Math.round(rc.w); c.height=Math.round(rc.h);
+  c.getContext('2d').drawImage(CAP.video, rc.x, rc.y, rc.w, rc.h, 0, 0, c.width, c.height);
+  CAP.pages.push({canvas:c, url:c.toDataURL('image/jpeg',.6)}); CAP.last=sig; capUi();
+}
+function capTick(){
+  if(!CAP.on) return;
+  const rc=capRect(); if(!rc){ capUi('Scroll so the video is on screen: Musisc can only see what is visible.'); return; }
+  const sig=capSignature(rc), stable=capDiff(sig,CAP.prev)<.12; CAP.prev=sig;
+  if(!CAP.auto||!stable||sig.sd<10) return;         // wait for a still, non-blank picture
+  if(capDiff(sig,CAP.last)>.22) capKeep(rc,sig);      // much of the ink changed (staff lines stay put): a new page
+}
+async function capStart(){
+  if(!capSupported()){ capUi('This browser cannot share a tab. On a computer, open Musisc in Chrome or Edge (al3nafk.github.io/musisc), or take screenshots of the sheet in the video and use Upload.','err'); return; }
+  try{
+    CAP.stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:5},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude'});
+  }catch(e){
+    capUi(e&&e.name==='NotAllowedError'&&/policy|permission/i.test(e.message||'')&&sampleFn
+      ?'Tab sharing is blocked inside claude.ai. Open Musisc from al3nafk.github.io/musisc in Chrome or Edge to capture from a video.'
+      :'Tab sharing was cancelled. Press Capture again and choose this tab ("This tab" or the Musisc tab) to let Musisc see the video.', 'err');
+    return;
+  }
+  const tr=CAP.stream.getVideoTracks()[0], st=tr.getSettings?tr.getSettings():{};
+  CAP.wrongSurface=st.displaySurface&&st.displaySurface!=='browser';
+  tr.onended=()=>capStop();
+  CAP.video=document.createElement('video'); CAP.video.muted=true; CAP.video.playsInline=true; CAP.video.srcObject=CAP.stream;
+  await CAP.video.play().catch(()=>{});
+  CAP.on=true; CAP.last=null; CAP.prev=null; CAP.timer=setInterval(capTick,600);
+  ytSend('playVideo');
+  capUi(CAP.wrongSurface?'You shared a window or screen, so whole pictures are saved. For best results share this tab instead.':'');
+}
+function capStop(){
+  clearInterval(CAP.timer); CAP.on=false;
+  if(CAP.stream){ CAP.stream.getTracks().forEach(t=>t.stop()); CAP.stream=null; }
+  CAP.video=null; capUi();
+}
+function capClear(){ capStop(); CAP.pages=[]; CAP.last=null; capUi(); }
+function capNow(){ const rc=CAP.on&&capRect(); if(!rc){ capUi(CAP.on?'Scroll so the video is on screen first.':'Press Capture first.'); return; } capKeep(rc,capSignature(rc)); }
+async function capRead(){
+  const n=CAP.pages.length; if(!n) return;
+  capStop(); ytSend('pauseVideo');
+  if(!readMode()) return noReader();
+  // fit the pages into what the reader takes at once, stacking neighbours top to bottom when needed
+  const max=pageLimit(), per=Math.ceil(n/max), blobs=[];
+  for(let i=0;i<n;i+=per){
+    const grp=CAP.pages.slice(i,i+per).map(p=>p.canvas), w=Math.max(...grp.map(c=>c.width));
+    const out=document.createElement('canvas'); out.width=w; out.height=grp.reduce((s,c)=>s+c.height,0);
+    const g=out.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,out.width,out.height);
+    let y=0; grp.forEach(c=>{ g.drawImage(c,0,y); y+=c.height; });
+    blobs.push(await new Promise(ok=>out.toBlob(ok,'image/jpeg',.92)));
+  }
+  const name=($('#ytTitle')&&$('#ytTitle').textContent)||'Video';
+  return readPages(blobs, name, blobs.length, VIDEO_NOTE);
+}
+function capUi(msg,kind){
+  const box=$('#ytCap'); if(!box) return;
+  const n=CAP.pages.length;
+  const head=CAP.on
+    ?`<span class="cap-live"><i></i>Watching the video</span>
+      <label class="check"><input type="checkbox" id="capAuto" ${CAP.auto?'checked':''}> Save a page when the sheet changes</label>
+      <button type="button" class="btn mini" data-cap="now">Capture now</button>
+      <button type="button" class="btn mini" data-cap="stop">Stop</button>`
+    :`<button type="button" class="btn mini${n?'':' primary'}" data-cap="start">${n?'Capture more':'Capture sheet from video'}</button>`;
+  const read=n?`<button type="button" class="btn mini primary" data-cap="read">Read ${n} page${n>1?'s':''}</button><button type="button" class="btn mini" data-cap="clear">Clear</button>`:'';
+  const help=msg?`<p class="small cap-msg${kind==='err'?' err':''}">${esc(msg)}</p>`
+    :CAP.on?'<p class="small">Let the video play. Each new page of the sheet is saved below; remove any you do not want, then press Read.</p>'
+    :n?'':'<p class="small">For videos that show the sheet music on screen: share this tab when asked, play the video, and Musisc saves each page of the sheet, then reads them. Works in Chrome or Edge on a computer.</p>';
+  box.innerHTML=`<div class="cap-row">${head}${read}</div>${help}`+(n?`<div class="cap-pages">${CAP.pages.map((p,i)=>`<figure><img src="${p.url}" alt="Saved page ${i+1}"><figcaption>${i+1}</figcaption><button type="button" data-cap="del" data-i="${i}" aria-label="Remove page ${i+1}">×</button></figure>`).join('')}</div>`:'');
+  const au=$('#capAuto'); if(au) au.onchange=e=>{ CAP.auto=e.target.checked; };
+}
+function wireCap(){
+  const box=$('#ytCap'); if(!box) return;
+  box.onclick=e=>{
+    const b=e.target.closest('[data-cap]'); if(!b) return; const k=b.dataset.cap;
+    if(k==='start') capStart(); if(k==='stop') capStop(); if(k==='now') capNow(); if(k==='read') capRead(); if(k==='clear') capClear();
+    if(k==='del'){ CAP.pages.splice(+b.dataset.i,1); capUi(); }
+  };
+  capUi();
 }
 async function searchOnline(q){
   if(!navigator.onLine){ findFoot(); return; }
@@ -3500,6 +3611,7 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 })();
 const CHANGELOG=[
   {date:'2026-12-01',items:[
+    ['new','Capture sheet from video: for YouTube videos that show the sheet music, share the tab when asked and play the video. Musisc saves each page of the sheet as it changes, then reads them all into one score (Chrome or Edge on a computer).'],
     ['fixed','No more big empty gap between the score and Chords in this song when the lesson is long.'],
     ['new','Resize the score and the lesson: drag the handle between them to give either one more room (double-click it to reset). Musisc remembers your choice.'],
   ]},
