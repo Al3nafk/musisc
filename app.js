@@ -2097,11 +2097,30 @@ $('#prevBtn').onclick=()=>{ stopDemo(); goTo(nextIdx(cur,-1)); };
 $('#nextBtn').onclick=()=>{ stopDemo(); goTo(nextIdx(cur,1)); };
 $('#hearBtn').onclick=()=>{ stopDemo(); goTo(cur); };
 $('#practice').onchange=()=>renderLesson(events[cur]);
+// Keyboard: Left and Right step through the notes, Space plays and pauses the demo.
+// Space stays with the focused control only where it means something there: typing in a text box, or a
+// button, menu or checkbox reached with the Tab key. After a mouse click on a slider, menu or checkbox,
+// Space still pauses the music (it used to scroll the page, or reopen or re-tick that control).
+let tabNav=false; // true once Tab moves focus; any mouse or touch press resets it
+addEventListener('pointerdown',()=>{ tabNav=false; },true);
+addEventListener('keydown',e=>{ if(e.key==='Tab') tabNav=true; },true);
+function typingIn(el){
+  if(el.closest('textarea,[contenteditable]:not([contenteditable="false"])')) return true;
+  const i=el.closest('input'); return !!i&&!/^(range|checkbox|radio|button|submit|reset|color|file|image)$/.test(i.type);
+}
 document.addEventListener('keydown',e=>{
-  if(e.target.closest('textarea,input,select')) return;
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const t=e.target instanceof Element?e.target:document.body;
+  if(e.key===' '){
+    if(typingIn(t)) return;
+    const ctl=t.closest('button,select,summary,a[href],input,[role=button],[role=switch],[role=tab],[role=checkbox]');
+    if(ctl&&ctl.type!=='range'&&tabNav) return; // a keyboard user pressing that control
+    e.preventDefault(); if(!e.repeat) $('#playBtn').click();
+    return;
+  }
+  if(t.closest('textarea,input,select')) return;
   if(e.key==='ArrowRight'){e.preventDefault(); $('#nextBtn').click();}
   else if(e.key==='ArrowLeft'){e.preventDefault(); $('#prevBtn').click();}
-  else if(e.key===' '){e.preventDefault(); $('#playBtn').click();}
 });
 
 /* ---------- tabs ---------- */
@@ -3622,6 +3641,7 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 })();
 const CHANGELOG=[
   {date:'2026-12-01',items:[
+    ['fixed','Space now pauses and plays the demo even after you click a slider, menu or checkbox. Before, it scrolled the page down or changed that control instead.'],
     ['fixed','Offline, Muxics now keeps its own fonts from your very first visit, instead of switching to the plain system font.'],
     ['fixed','Offline without the photo reader, the tip now says how to get it (connect once and press Offline reading) instead of promising photo reading that needs the download first.'],
     ['new','A new logo: the m of Muxics stands on three notes, and the middle one is amber, the note you are on. It is also the new app icon and browser-tab icon.'],
