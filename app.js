@@ -3210,11 +3210,13 @@ function askToDownload(size){
     $('#omrYes').onclick=()=>res(true); $('#omrNo').onclick=()=>{ setStatus(''); res(false); };
   });
 }
+const OMR_FIRST='Reading photos offline needs a one-time download first. Connect to the internet once and open a photo, or press "Offline reading" above.';
 async function ensureOmr(ask=true){
   let miss;
-  try{ miss=await omrMissing(); }catch(e){ setStatus('The offline reader could not be found. Connect to the internet and reload Muxics once.','err'); return false; }
+  // offline before the download, the reader's file list is not on this device yet: say how to get it
+  try{ miss=await omrMissing(); }catch(e){ setStatus(navigator.onLine?'The offline reader could not be found. Connect to the internet and reload Muxics once.':OMR_FIRST,'err'); return false; }
   if(!miss.length) return true;
-  if(!navigator.onLine){ setStatus('Reading photos offline needs a one-time download first. Connect to the internet once and open a photo, or press "Offline reading" above.','err'); return false; }
+  if(!navigator.onLine){ setStatus(OMR_FIRST,'err'); return false; }
   if(ask&&!(await askToDownload(miss.reduce((a,f)=>a+f.size,0)))) return false;
   try{
     await omrDownload((d,t)=>setStatus(`<span class="spin"></span><span>Downloading the offline reader… ${mb(d)} of ${mb(t)} MB</span>`));
@@ -3238,15 +3240,24 @@ function sheetName(file){
   const n=String(file||'').replace(/\.[a-z0-9]+$/i,'').replace(/[_-]+/g,' ').trim();
   return (!n||/^(img|pxl|dsc|dcim|image|photo|scan|screenshot|whatsapp)\b/i.test(n)||/^\d[\d ]*$/.test(n))?'Sheet music '+new Date().toLocaleDateString():n;
 }
+// The tip promises offline photo reading only when it can work: the reader is on this device, or the
+// internet is there to download it. Offline without it, the tip says how to get it.
+function omrHint(ready){
+  $('#intakeHint').textContent=(ready||navigator.onLine)
+    ?'Tip: drop a photo, PDF, MusicXML or MIDI file anywhere on the page, or press Ctrl+V. Photos are read on this device, even offline.'
+    :'Tip: drop a MusicXML, MIDI or ABC file anywhere on the page. Photos and PDFs need the offline reader: connect to the internet once and press "Offline reading" to download it.';
+}
 async function updateOmrBtn(){
   const b=$('#omrBtn'); if(!b) return;
   if(!OMR_HERE||sampleFn){ b.hidden=true; return; }
-  b.hidden=false;
-  try{ const miss=await omrMissing(); b.dataset.ready=miss.length?'':'1';
-    b.lastChild.textContent=miss.length?` Offline reading (${mb(miss.reduce((a,f)=>a+f.size,0))} MB)`:' Offline reading ready';
-    b.title=miss.length?'Download the photo and PDF reader so it works without internet':'Photos and PDFs are read on this device, even offline';
-  }catch(e){ b.hidden=true; }
+  let miss=null; try{ miss=await omrMissing(); }catch(e){}
+  omrHint(!!miss&&!miss.length);
+  if(!miss){ b.hidden=true; return; }
+  b.hidden=false; b.dataset.ready=miss.length?'':'1';
+  b.lastChild.textContent=miss.length?` Offline reading (${mb(miss.reduce((a,f)=>a+f.size,0))} MB)`:' Offline reading ready';
+  b.title=miss.length?'Download the photo and PDF reader so it works without internet':'Photos and PDFs are read on this device, even offline';
 }
+addEventListener('online',updateOmrBtn); addEventListener('offline',updateOmrBtn);
 if($('#omrBtn')) $('#omrBtn').onclick=async()=>{
   if($('#omrBtn').dataset.ready){ setStatus('Offline reading is ready: drop in a photo, screenshot or PDF of sheet music, even without internet.'); return; }
   if(await ensureOmr(false)) setStatus('Offline reading is ready: photos, screenshots and PDFs are now read on this device, even without internet.');
@@ -3563,7 +3574,7 @@ fillSongs();
 requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 (async()=>{
   if(OFFLINE||!(window.claude&&window.claude.use)){
-    if(OMR_HERE){ $('#intakeHint').textContent='Tip: drop a photo, PDF, MusicXML or MIDI file anywhere on the page, or press Ctrl+V. Photos are read on this device, even offline.'; updateOmrBtn(); return; }
+    if(OMR_HERE){ omrHint(false); updateOmrBtn(); return; }
     if(!OFFLINE) $('#intakeHint').innerHTML='To read photos and PDFs, use the <a href="https://claude.ai/artifact/LdkHDji7A11UdAEjTqhjWy" target="_blank" rel="noopener">claude.ai version</a>. Here you can open your saved songs, the samples, and MusicXML, MIDI or ABC files, even offline.';
     return;
   }
@@ -3611,6 +3622,8 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 })();
 const CHANGELOG=[
   {date:'2026-12-01',items:[
+    ['fixed','Offline, Muxics now keeps its own fonts from your very first visit, instead of switching to the plain system font.'],
+    ['fixed','Offline without the photo reader, the tip now says how to get it (connect once and press Offline reading) instead of promising photo reading that needs the download first.'],
     ['new','A new logo: the m of Muxics stands on three notes, and the middle one is amber, the note you are on. It is also the new app icon and browser-tab icon.'],
     ['new','Musisc is now called Muxics. Your songs, settings and links all stay the same.'],
     ['improved','A calmer look: blue only marks the main action and where you are, softer hand colours on the keys and falling notes (amber stays the note you are on), sentence-case labels, even spacing, and the demo credit as one quiet line instead of a floating badge.'],
