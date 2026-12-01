@@ -3611,6 +3611,7 @@ requestAnimationFrame(()=>{ measureKeys(); rollLoop(); });
 })();
 const CHANGELOG=[
   {date:'2026-12-01',items:[
+    ['new','A new logo: the m of Muxics stands on three notes, and the middle one is amber, the note you are on. It is also the new app icon and browser-tab icon.'],
     ['new','Musisc is now called Muxics. Your songs, settings and links all stay the same.'],
     ['improved','A calmer look: blue only marks the main action and where you are, softer hand colours on the keys and falling notes (amber stays the note you are on), sentence-case labels, even spacing, and the demo credit as one quiet line instead of a floating badge.'],
     ['new','Capture sheet from video: for YouTube videos that show the sheet music, share the tab when asked and play the video. Muxics saves each page of the sheet as it changes, then reads them all into one score (Chrome or Edge on a computer).'],
